@@ -1,6 +1,6 @@
 # ADR-0004 — Segurança em camadas: e-stop de hardware → árbitro com leases → guardião único publicador
 
-- Status: aceito (a revisar)
+- Status: aceito (a revisar) · refinado por [ADR-0013](0013-refinamentos-da-especificacao-v0-1.md)
 - Data: 2026-12-19
 - Perguntas: RQ3 · Hipóteses H1, H6, H7 · Atributos: segurança física (prioridade 3)
 
@@ -17,7 +17,7 @@ Evidência em `03-ros2.md` e `08-seguranca.md`:
 - twist_mux: prioridade estática, locks e timeouts, sem dono por app.
 - Spot SDK: **lease** (acquire/retain/return/take, com epoch/sequência) + **E-Stop por heartbeat**
   em software (CUT / SETTLE_THEN_CUT). É o modelo mais maduro encontrado.
-- Viam: heartbeat de sessão opt-in (2 s padrão), sem e-stop nem posse exclusiva.
+- Viam: heartbeat de sessão opt-in (`heartbeat_window`, `robot.proto:367-370`; valor padrão de 2 s [a confirmar]), sem e-stop nem posse exclusiva.
 - `ROS_DOMAIN_ID`/`ROS_AUTOMATIC_DISCOVERY_RANGE` não são barreira de segurança.
 - Simplex/RTA: o fallback só é confiável se for simples; reentrada automática oscila (SOTER).
 
@@ -38,7 +38,7 @@ Camadas (de baixo para cima):
    controlador com limites/escala do guardião). Faz: limites do manifesto, expiração de comando,
    sensor crítico velho → parada, e-stop lógico. SHOULD rodar em processo separado (ou MCU).
 3. **Árbitro com leases** (modelo Spot): recursos hierárquicos `robot ⊃ {base, arm}`; operações
-   `acquire` (se livre ou stale), `retain` (= heartbeat, 0,5 s na v1), `return`, `take` (só
+   `acquire` (se livre ou stale), `retain` (= heartbeat; cadência definida no ADR-0013: `lease_timeout_s / 3`), `return`, `take` (só
    operador, com log). Comando de ex-dono é rejeitado por epoch/sequência.
 4. **App isolado**: sem acesso ao middleware nem a drivers; fala só com o robod por um canal com
    credencial de sessão. Isolamento mínimo: outro usuário + namespace de rede sem o DDS; SHOULD
