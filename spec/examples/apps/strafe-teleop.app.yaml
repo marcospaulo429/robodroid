@@ -1,0 +1,12 @@
+# Teleoperação com deslocamento lateral (L0); só faz sentido em base holonômica.
+schema: robodroid.org/app/v1
+id: org.robodroid.examples.strafe_teleop
+name: Teleop lateral
+version: 1.0.0
+requires:
+  core.motion.base:
+    version: ">=1.1"
+    holonomic: true
+    max_vy_mps: ">=0.3"
+leases: [base]
+entrypoint: { runtime: browser, command: index.html }

@@ -1,0 +1,61 @@
+# Exemplo. Valores da documentação pública do TurtleBot3 Burger [a confirmar na ficha
+# do fabricante]; aceleração e tolerâncias são ilustrativas.
+schema: robodroid.org/robot/v1
+identity:
+  manufacturer: ROBOTIS
+  model: TurtleBot3 Burger
+  class: educational
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: differential
+    holonomic: false
+    can_rotate_in_place: true
+    min_turn_radius_m: 0
+    max_vx_mps: 0.22
+    max_reverse_vx_mps: 0.22
+    max_wz_radps: 2.84
+    max_linear_accel_mps2: 0.5
+    max_angular_accel_radps2: 3.0
+    l1_tolerance_xy_m: 0.05
+    l1_tolerance_theta_rad: 0.05
+  core.sensing.range:
+    - name: lds
+      version: "1.0"
+      kind: lidar_2d
+      fov_deg: 360
+      min_range_m: 0.12
+      max_range_m: 3.5
+      beams: 360
+      rate_hz: 5
+      frame: base_scan
+  core.localization:
+    version: "1.0"
+    method: map_based
+    three_d: false
+  core.navigation:
+    version: "1.0"
+    dynamic_obstacles: true
+    max_speed_mps: 0.22
+safety:
+  hardware_estop: { present: false, kind: none }
+  default_stop_category: 2
+  lease_timeout_s: 0.5
+  command_validity_s: 0.5
+  sensor_staleness_s: { core.sensing.range: 0.5 }
+  limits: { max_speed_mps: 0.22, max_angular_radps: 2.84 }
+binding:
+  adapter: ros2
+  topology: T1
+  ros2:
+    distro: lyrical
+    mapping:
+      cmd_vel: /cmd_vel
+      odom: /odom
+      scan: /scan
+geometry:
+  urdf: package://turtlebot3_description/urdf/turtlebot3_burger.urdf
+  radius_m: 0.105
+lifecycle:
+  offline_capable: true
+  end_of_life: Hardware e software abertos; adaptador ROS 2 de referência mantido pela comunidade.

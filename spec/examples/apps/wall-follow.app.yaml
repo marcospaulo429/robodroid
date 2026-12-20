@@ -1,0 +1,11 @@
+# Segue a parede da direita; precisa de um sensor de distância largo.
+schema: robodroid.org/app/v1
+id: org.robodroid.examples.wall_follow
+name: Seguir parede
+version: 1.0.0
+profile: edu-basic@1
+requires:
+  core.sensing.range:
+    fov_deg: ">=180"
+leases: [base]
+entrypoint: { runtime: python, command: wall_follow.py }

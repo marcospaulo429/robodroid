@@ -1,0 +1,47 @@
+# Exemplo de robô educacional com microcontrolador, sem ROS, ligado por USB a um
+# computador que roda o runtime (topologia T2, ADR-0009). Valores ilustrativos.
+schema: robodroid.org/robot/v1
+identity:
+  manufacturer: Example Edu
+  model: Classroom Bot
+  class: educational
+  firmware_version: "2.3"
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: differential
+    holonomic: false
+    can_rotate_in_place: true
+    min_turn_radius_m: 0
+    max_vx_mps: 0.3
+    max_reverse_vx_mps: 0.3
+    max_wz_radps: 4.0
+    max_linear_accel_mps2: 1.0
+    max_angular_accel_radps2: 6.0
+    l1_tolerance_xy_m: 0.03
+    l1_tolerance_theta_rad: 0.08
+  core.sensing.range:
+    - name: front_sonar
+      version: "1.0"
+      kind: sonar
+      fov_deg: 30
+      min_range_m: 0.02
+      max_range_m: 4
+      beams: 1
+      rate_hz: 20
+      frame: sonar_front
+safety:
+  hardware_estop: { present: false, kind: none }
+  default_stop_category: 2
+  lease_timeout_s: 1.0
+  command_validity_s: 0.5
+  limits: { max_speed_mps: 0.3 }
+binding:
+  adapter: serial
+  topology: T2
+  serial: { port: /dev/ttyACM0, baud: 115200, protocol: robodroid-firmware-v1 }
+geometry:
+  radius_m: 0.08
+lifecycle:
+  offline_capable: true
+  end_of_life: Protocolo serial publicado; funciona sem nenhum serviço do fabricante.

@@ -1,0 +1,71 @@
+# Exemplo de AMR com rodas mecanum (estilo ROSbot XL). Valores ilustrativos.
+schema: robodroid.org/robot/v1
+identity:
+  manufacturer: Example Robotics
+  model: Mecanum AMR
+  class: service
+capabilities:
+  core.motion.base:
+    version: "1.1"
+    locomotion: omni
+    holonomic: true
+    can_rotate_in_place: true
+    min_turn_radius_m: 0
+    max_vx_mps: 0.8
+    max_reverse_vx_mps: 0.8
+    max_vy_mps: 0.8
+    max_wz_radps: 3.0
+    max_linear_accel_mps2: 1.0
+    max_angular_accel_radps2: 3.0
+    l1_tolerance_xy_m: 0.03
+    l1_tolerance_theta_rad: 0.03
+  core.sensing.range:
+    - name: lidar
+      version: "1.0"
+      kind: lidar_2d
+      fov_deg: 360
+      min_range_m: 0.15
+      max_range_m: 12
+      beams: 720
+      rate_hz: 10
+      frame: laser
+    - name: rear_tof
+      version: "1.0"
+      kind: tof
+      fov_deg: 25
+      min_range_m: 0.02
+      max_range_m: 2
+      beams: 1
+      rate_hz: 30
+      frame: rear_tof
+  core.localization:
+    version: "1.0"
+    method: map_based
+    three_d: false
+    typical_accuracy_m: 0.05
+  core.navigation:
+    version: "1.0"
+    dynamic_obstacles: true
+    max_speed_mps: 0.8
+    features: [follow_path]
+  ext.audio.speech:
+    version: "1.0"
+    languages: "pt,en"
+safety:
+  hardware_estop: { present: true, kind: both, certified_standard: ISO 13850 }
+  default_stop_category: 1
+  lease_timeout_s: 0.5
+  command_validity_s: 0.5
+  sensor_staleness_s: { core.sensing.range: 0.3 }
+  limits: { max_speed_mps: 0.5, max_angular_radps: 1.5 }
+binding:
+  adapter: ros2
+  topology: T1
+  ros2: { distro: lyrical, mapping: { cmd_vel: /cmd_vel, odom: /odometry/filtered, scan: /scan } }
+geometry:
+  radius_m: 0.3
+lifecycle:
+  offline_capable: true
+  cloud_features: [fleet_dashboard]
+  end_of_life: Firmware e adaptador sob Apache-2.0; painel de frota na nuvem é opcional.
+  support_until: "2031-12-31"

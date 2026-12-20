@@ -1,0 +1,13 @@
+# Guia de visitantes com LLM (ADR-0010): o modelo chama ferramentas MCP derivadas
+# do manifesto; só intenção L2, nunca velocidade.
+schema: robodroid.org/app/v1
+id: org.robodroid.examples.llm_guide
+name: Guia com LLM
+version: 0.1.0
+profile: amr-nav@1
+optional:
+  ext.audio.speech: ">=1.0"
+leases: [base]
+ai: { kind: llm, action_space: l2_intent, mcp_tools: true }
+network: { internet: optional }
+entrypoint: { runtime: python, command: guide.py }

@@ -1,0 +1,11 @@
+# Patrulha pontos do mapa (L2).
+schema: robodroid.org/app/v1
+id: org.robodroid.examples.patrol
+name: Patrulha
+version: 1.0.0
+profile: amr-nav@1
+requires:
+  core.motion.base:
+    max_vx_mps: ">=0.3"
+leases: [base]
+entrypoint: { runtime: python, command: patrol.py }

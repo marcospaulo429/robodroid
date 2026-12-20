@@ -1,0 +1,12 @@
+# Perfil edu-basic@1 — robô educacional mínimo (ADR-0002).
+# Alvo: robôs de sala de aula com base móvel e pelo menos um sensor de distância.
+# Não exige giro no lugar: o app usa L1 (turn_by/advance) e o corpo escolhe a estratégia.
+schema: robodroid.org/profile/v1
+id: edu-basic
+version: 1
+description: Base móvel planar com manobras L1 e pelo menos um sensor de distância.
+requires:
+  core.motion.base: ">=1.0 <2"
+  core.sensing.range:
+    version: ">=1.0 <2"
+    count: ">=1"

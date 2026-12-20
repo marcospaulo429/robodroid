@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://robodroid.org/schema/robot/v1.json",
+  "title": "Robodroid robot manifest (robot.yaml) v1",
+  "description": "Manifesto do robô (ADR-0011). Seções: identity, capabilities, safety, binding, geometry, lifecycle. O app só vê identity, capabilities e os limites de safety.",
+  "type": "object",
+  "required": ["schema", "identity", "capabilities", "safety", "binding", "lifecycle"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "robodroid.org/robot/v1" },
+    "identity": {
+      "type": "object",
+      "required": ["manufacturer", "model"],
+      "additionalProperties": false,
+      "properties": {
+        "manufacturer": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "firmware_version": { "type": "string" },
+        "class": { "enum": ["educational", "research", "service", "industrial", "consumer"] }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "Chave = nome da capacidade (core.*, ext.*, x.<vendor>.*).",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/capabilityName" },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/capability" },
+          { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/namedCapability" } }
+        ]
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": ["hardware_estop", "default_stop_category", "lease_timeout_s", "command_validity_s"],
+      "additionalProperties": false,
+      "properties": {
+        "hardware_estop": {
+          "type": "object",
+          "required": ["present"],
+          "additionalProperties": false,
+          "properties": {
+            "present": { "type": "boolean" },
+            "kind": { "enum": ["button", "wireless", "both", "none"] },
+            "certified_standard": { "type": "string", "description": "Ex.: ISO 13850. Declaração do fabricante, não do padrão." }
+          }
+        },
+        "default_stop_category": { "enum": [0, 1, 2] },
+        "lease_timeout_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+        "command_validity_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+        "sensor_staleness_s": {
+          "type": "object",
+          "description": "Prazo de validade por capacidade de sensor crítico; dado mais velho → parada Cat. 2.",
+          "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_speed_mps": { "type": "number", "minimum": 0 },
+            "max_angular_radps": { "type": "number", "minimum": 0 },
+            "max_payload_kg": { "type": "number", "minimum": 0 },
+            "geofence": { "type": "string", "description": "Referência a arquivo de zona (map frame)." }
+          }
+        }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "description": "Como o adaptador fala com o hardware. Nunca exposto ao app.",
+      "required": ["adapter"],
+      "additionalProperties": false,
+      "properties": {
+        "adapter": { "enum": ["ros2", "serial", "ble", "zenoh", "micro-ros", "custom"] },
+        "topology": { "enum": ["T1", "T2", "T3"], "default": "T1" },
+        "ros2": {
+          "type": "object",
+          "properties": {
+            "distro": { "type": "string" },
+            "namespace": { "type": "string" },
+            "mapping": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "serial": {
+          "type": "object",
+          "properties": {
+            "port": { "type": "string" },
+            "baud": { "type": "integer" },
+            "protocol": { "type": "string" }
+          }
+        },
+        "options": { "type": "object", "description": "Específico do adaptador; validado pelo adaptador." }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "urdf": { "type": "string" },
+        "sdf": { "type": "string" },
+        "footprint_m": {
+          "type": "array",
+          "description": "Polígono no base_link, [[x,y],...].",
+          "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        },
+        "radius_m": { "type": "number", "minimum": 0 }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "required": ["offline_capable", "end_of_life"],
+      "additionalProperties": false,
+      "properties": {
+        "offline_capable": { "const": true, "description": "MUST (ADR-0012)." },
+        "cloud_features": { "type": "array", "items": { "type": "string" } },
+        "end_of_life": {
+          "type": "string",
+          "description": "O que continua funcionando se o fabricante sair do mercado (ADR-0012)."
+        },
+        "support_until": { "type": "string", "format": "date" }
+      }
+    }
+  },
+  "$defs": {
+    "capabilityName": {
+      "type": "string",
+      "pattern": "^(core|ext)\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$|^x\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "paramValue": { "type": ["number", "boolean", "string"] },
+    "capability": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "features": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": { "$ref": "#/$defs/paramValue" }
+    },
+    "namedCapability": {
+      "allOf": [
+        { "$ref": "#/$defs/capability" },
+        { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }
+      ]
+    }
+  }
+}

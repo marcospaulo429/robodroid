@@ -1,0 +1,50 @@
+# Exemplo de carro Ackermann em escala 1:10 (estilo F1TENTH). Valores ilustrativos.
+schema: robodroid.org/robot/v1
+identity:
+  manufacturer: Example Labs
+  model: Racer 1:10
+  class: research
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: ackermann
+    holonomic: false
+    can_rotate_in_place: false
+    min_turn_radius_m: 0.7
+    max_vx_mps: 3.0
+    max_reverse_vx_mps: 1.0
+    max_wz_radps: 2.0
+    max_linear_accel_mps2: 2.0
+    max_angular_accel_radps2: 4.0
+    l1_tolerance_xy_m: 0.15
+    l1_tolerance_theta_rad: 0.1
+  core.sensing.range:
+    - name: front_lidar
+      version: "1.0"
+      kind: lidar_2d
+      fov_deg: 270
+      min_range_m: 0.06
+      max_range_m: 10
+      beams: 1081
+      rate_hz: 40
+      frame: laser
+  core.localization:
+    version: "1.0"
+    method: slam
+    three_d: false
+safety:
+  hardware_estop: { present: true, kind: wireless }
+  default_stop_category: 1
+  lease_timeout_s: 0.3
+  command_validity_s: 0.2
+  sensor_staleness_s: { core.sensing.range: 0.1 }
+  limits: { max_speed_mps: 1.5 }
+binding:
+  adapter: ros2
+  topology: T1
+  ros2: { distro: lyrical, mapping: { drive: /drive, odom: /odom, scan: /scan } }
+geometry:
+  footprint_m: [[0.25, 0.15], [0.25, -0.15], [-0.25, -0.15], [-0.25, 0.15]]
+lifecycle:
+  offline_capable: true
+  end_of_life: Projeto aberto; peças comerciais.

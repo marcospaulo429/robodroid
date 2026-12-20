@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://robodroid.org/schema/app/v1.json",
+  "title": "Robodroid app manifest (app.yaml) v1",
+  "description": "Manifesto do app (ADR-0002). O app declara um perfil e/ou requires/optional com faixas de versão e restrições de parâmetros. Gramática das restrições em spec/check.md.",
+  "type": "object",
+  "required": ["schema", "id", "version", "entrypoint"],
+  "anyOf": [{ "required": ["profile"] }, { "required": ["requires"] }],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "robodroid.org/app/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(\\.[a-z0-9_-]+)+$", "description": "Reverse-DNS, ex.: org.escola.segue_linha" },
+    "name": { "type": "string" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+" },
+    "contract": { "type": "string", "pattern": "^>=?1\\.[0-9]+$", "default": ">=1.0", "description": "Versão mínima do contrato robodroid.v1." },
+    "profile": { "type": "string", "pattern": "^[a-z][a-z0-9-]*@[0-9]+$", "description": "Ex.: edu-basic@1" },
+    "requires": { "$ref": "#/$defs/capabilityMap" },
+    "optional": { "$ref": "#/$defs/capabilityMap" },
+    "leases": {
+      "type": "array",
+      "description": "Recursos que o app vai pedir ao árbitro.",
+      "items": { "enum": ["robot", "base", "arm", "gripper", "head"] },
+      "uniqueItems": true
+    },
+    "entrypoint": {
+      "type": "object",
+      "required": ["runtime", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": { "enum": ["python", "node", "binary", "wasm", "container", "browser"] },
+        "command": { "type": "string" }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "description": "ADR-0010: apps de IA declaram ferramentas e espaço de ação.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["llm", "vla", "other"] },
+        "action_space": { "enum": ["l2_intent", "l1_maneuver", "l0_velocity", "joint"] },
+        "mcp_tools": { "type": "boolean", "default": false }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "internet": { "enum": ["none", "optional", "required"], "default": "none" }
+      }
+    }
+  },
+  "$defs": {
+    "constraint": {
+      "type": "string",
+      "description": "Ex.: \">=1.0 <2\", \">=180\", \"<=0.5\", \"==true\", \"in [diff, omni]\"",
+      "pattern": "^\\s*((==|!=|>=|<=|>|<)\\s*[^\\s]+\\s*)+$|^\\s*in\\s*\\[[^\\]]*\\]\\s*$"
+    },
+    "capabilityConstraints": {
+      "oneOf": [
+        { "type": "string", "description": "Atalho: só faixa de versão." },
+        {
+          "type": "object",
+          "properties": {
+            "version": { "$ref": "#/$defs/constraint" },
+            "features": { "type": "array", "items": { "type": "string" } },
+            "count": { "$ref": "#/$defs/constraint" }
+          },
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/constraint" },
+              { "type": ["number", "boolean"] }
+            ]
+          }
+        }
+      ]
+    },
+    "capabilityMap": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(core|ext)\\.[a-z][a-z0-9_.]*$|^x\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_.]*$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/capabilityConstraints" }
+    }
+  }
+}

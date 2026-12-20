@@ -1,0 +1,15 @@
+# Perfil amr-nav@1 — robô móvel autônomo com navegação (ADR-0002, ADR-0008 L2).
+schema: robodroid.org/profile/v1
+id: amr-nav
+version: 1
+description: Base móvel com lidar 2D, localização em mapa e navegação com desvio de obstáculos.
+requires:
+  core.motion.base: ">=1.0 <2"
+  core.sensing.range:
+    version: ">=1.0 <2"
+    kind: "in [lidar_2d]"
+    fov_deg: ">=180"
+  core.localization: ">=1.0 <2"
+  core.navigation:
+    version: ">=1.0 <2"
+    dynamic_obstacles: true

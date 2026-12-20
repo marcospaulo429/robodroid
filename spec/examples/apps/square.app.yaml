@@ -1,0 +1,8 @@
+# Desenha um quadrado com L1 (advance + turn_by). Roda em qualquer corpo edu-basic.
+schema: robodroid.org/app/v1
+id: org.robodroid.examples.square
+name: Quadrado
+version: 1.0.0
+profile: edu-basic@1
+leases: [base]
+entrypoint: { runtime: python, command: square.py }
