@@ -16,6 +16,7 @@ Itens marcados **[a confirmar]** não foram verificados na fonte primária.
 | [08-seguranca.md](08-seguranca.md) | Spot leases/E-Stop, Simplex/RTA, normas, isolamento | RQ3 | 17 | normas só por resumo público |
 | [09-educacao-e-nao-ros.md](09-educacao-e-nao-ros.md) | Open Roberta, robôs sem ROS, microcontroladores | RQ8 | 16 | Open Roberta lido em código |
 | [10-comunidade-e-metricas.md](10-comunidade-e-metricas.md) | dores reais, robôs que morreram, métricas de portabilidade | RQ4, RQ6, RQ9 | 11 | Reddit bloqueado; Discourse e HN usados |
+| [11-verificacoes-seguranca.md](11-verificacoes-seguranca.md) | lease e e-stop do Spot, buf breaking/lint, heartbeat do Viam | RQ2, RQ3 | 2 | Keepalive do Spot e padrão do Viam [a confirmar] |
 
 **Total: 115 itens [a confirmar].** Os de maior peso nas decisões estão listados em
 `docs/fase3-arquitetura.md`, seção 7.
