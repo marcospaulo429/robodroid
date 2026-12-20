@@ -8,13 +8,18 @@ Documento de origem: `Android para Robos - Arquitetura e Requisitos v2.pdf` (v2,
 
 ## Fase atual do projeto
 
-Pesquisa e decisão de arquitetura (fases 0 a 3). **Ainda não há implementação.**
+Especificação v0.1 escrita (fase 4) e validação de demanda preparada (fase 5).
+**Ainda não há implementação**: a fase 6 (protótipo + conformidade) depende das entrevistas da fase 5.
 
 - Fase 0 — enquadramento: perguntas de pesquisa, escopo, critérios → `docs/fase0-enquadramento.md`
 - Fase 1 — mapeamento da literatura e do estado da arte → `docs/pesquisa/`
 - Fase 2 — análise de repositórios existentes (leitura de código, **sem validação prática**:
   não instalar, não portar robô, não rodar simulador) → `docs/repos/`
 - Fase 3 — decisões de arquitetura → `docs/adr/` + registro em `docs/decisoes.md`; síntese em `docs/fase3-arquitetura.md`
+- Fase 4 — especificação v0.1 → `spec/` (protos, esquemas, fichas `core.*`, perfis, `check.md`,
+  casos e verificador de bancada `spec/tools/robo_check.py`); relatório em `docs/fase4-especificacao.md`.
+  Rodar os casos: `cd spec && python3 -I tools/robo_check.py --cases` (meta: 0 falhas, FP = 0).
+- Fase 5 — validação de demanda (entrevistas feitas pelo Marcos) → `docs/fase5-validacao-demanda/`
 
 ## Como trabalhar neste repositório
 

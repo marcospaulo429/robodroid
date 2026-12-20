@@ -43,7 +43,8 @@ tenho nada para vender. Posso gravar? Vou usar só trechos anônimos."
 1. Na última instalação, quantos **fabricantes diferentes** de robô havia no cliente? Por quê?
 2. Conte a última vez que você precisou fazer **a mesma função** (patrulha, entrega, inspeção)
    em dois robôs de fabricantes diferentes. Quanto do código foi reaproveitado?
-3. Vocês usam VDA 5050, MassRobotics ou alguma camada própria? O que ela resolve e o que
+3. **(Pergunta-chave da fase.)** Vocês escrevem lógica que roda **dentro** do robô, ou só
+   mandam missões pela API da frota? Vocês usam VDA 5050, MassRobotics ou alguma camada própria? O que ela resolve e o que
    **não** resolve? (Atenção: esses padrões tratam da orquestração da frota. Nossa hipótese é
    o app rodando dentro do robô. Descubra se essa diferença importa para a pessoa.)
 4. Já aconteceu de **descobrir só em campo** que um robô não atendia um requisito (velocidade,
