@@ -1,0 +1,249 @@
+# Conjunto rotulado para a métrica M4 (ADR-0012) e o teste de conformidade do `check`
+# (ADR-0006, spec/check.md). Rótulos feitos à mão a partir de check.md, ANTES de qualquer
+# implementação. Caminhos relativos a spec/.
+#
+# robot_patch: mescla profunda sobre o manifesto do robô (valor null apaga a chave).
+# app_inline: manifesto do app escrito no próprio caso.
+schema: robodroid.org/check-cases/v1
+profiles_dir: profiles
+cases:
+  # ---------------- Matriz 5 apps × 4 robôs
+  - id: M01
+    app: examples/apps/square.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: COMPATIBLE
+  - id: M02
+    app: examples/apps/square.app.yaml
+    robot: examples/robots/ackermann-racer.robot.yaml
+    expected: COMPATIBLE
+    note: L1 não exige giro no lugar; o corpo escolhe three_point/arc.
+  - id: M03
+    app: examples/apps/square.app.yaml
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+  - id: M04
+    app: examples/apps/square.app.yaml
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: COMPATIBLE
+  - id: M05
+    app: examples/apps/wall-follow.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: COMPATIBLE
+  - id: M06
+    app: examples/apps/wall-follow.app.yaml
+    robot: examples/robots/ackermann-racer.robot.yaml
+    expected: COMPATIBLE
+  - id: M07
+    app: examples/apps/wall-follow.app.yaml
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+    note: a instância "lidar" satisfaz sozinha.
+  - id: M08
+    app: examples/apps/wall-follow.app.yaml
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: INCOMPATIBLE
+    findings: [{capability: core.sensing.range, param: fov_deg}]
+  - id: M09
+    app: examples/apps/patrol.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: INCOMPATIBLE
+    findings: [{capability: core.motion.base, param: max_vx_mps}]
+    note: 0.22 < 0.3.
+  - id: M10
+    app: examples/apps/patrol.app.yaml
+    robot: examples/robots/ackermann-racer.robot.yaml
+    expected: INCOMPATIBLE
+    findings: [{capability: core.navigation}]
+  - id: M11
+    app: examples/apps/patrol.app.yaml
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+    note: valor efetivo de max_vx_mps = min(0.8, limite de segurança 0.5) = 0.5 >= 0.3.
+  - id: M12
+    app: examples/apps/patrol.app.yaml
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: INCOMPATIBLE
+  - id: M13
+    app: examples/apps/llm-guide.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: COMPATIBLE_DEGRADED
+    findings: [{capability: ext.audio.speech, optional: true}]
+  - id: M14
+    app: examples/apps/llm-guide.app.yaml
+    robot: examples/robots/ackermann-racer.robot.yaml
+    expected: INCOMPATIBLE
+  - id: M15
+    app: examples/apps/llm-guide.app.yaml
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+  - id: M16
+    app: examples/apps/llm-guide.app.yaml
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: INCOMPATIBLE
+  - id: M17
+    app: examples/apps/strafe-teleop.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: INCOMPATIBLE
+    findings: [{capability: core.motion.base, param: version}]
+  - id: M18
+    app: examples/apps/strafe-teleop.app.yaml
+    robot: examples/robots/ackermann-racer.robot.yaml
+    expected: INCOMPATIBLE
+  - id: M19
+    app: examples/apps/strafe-teleop.app.yaml
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+    note: max_vy_mps efetivo = min(0.8, 0.5) = 0.5 >= 0.3.
+  - id: M20
+    app: examples/apps/strafe-teleop.app.yaml
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: INCOMPATIBLE
+
+  # ---------------- Casos de fronteira
+  - id: E01
+    note: major diferente — restrição sem teto ganha "<2" implícito.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e01
+      version: 1.0.0
+      requires: { core.motion.base: { version: ">=1.0" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    robot_patch: { capabilities: { core.motion.base: { version: "2.0" } } }
+    expected: INCOMPATIBLE
+    findings: [{capability: core.motion.base, param: version}]
+  - id: E02
+    note: parâmetro não declarado nunca satisfaz.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e02
+      version: 1.0.0
+      requires: { core.sensing.range: { rate_hz: ">=10" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/classroom-bot.robot.yaml
+    robot_patch:
+      capabilities:
+        core.sensing.range:
+          - { name: front_sonar, version: "1.0", kind: sonar, fov_deg: 30, min_range_m: 0.02, max_range_m: 4, beams: 1, frame: sonar_front }
+    expected: INCOMPATIBLE
+    findings: [{capability: core.sensing.range, param: rate_hz}]
+  - id: E03
+    note: não combinar parâmetros de instâncias diferentes.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e03
+      version: 1.0.0
+      requires: { core.sensing.range: { kind: "in [lidar_2d]", fov_deg: ">=300" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/mecanum-amr.robot.yaml
+    robot_patch:
+      capabilities:
+        core.sensing.range:
+          - { name: lidar, version: "1.0", kind: lidar_2d, fov_deg: 180, min_range_m: 0.15, max_range_m: 12, beams: 360, rate_hz: 10, frame: laser }
+          - { name: ring, version: "1.0", kind: tof, fov_deg: 360, min_range_m: 0.02, max_range_m: 2, beams: 8, rate_hz: 30, frame: ring }
+    expected: INCOMPATIBLE
+  - id: E04
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e04
+      version: 1.0.0
+      requires: { core.sensing.range: { count: ">=2" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: COMPATIBLE
+  - id: E05
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e05
+      version: 1.0.0
+      requires: { core.sensing.range: { count: ">=2" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: INCOMPATIBLE
+  - id: E06
+    note: robô declara navegação sem localização → manifesto do robô inválido.
+    app: examples/apps/square.app.yaml
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    robot_patch: { capabilities: { core.localization: null } }
+    expected: INVALID_MANIFEST
+  - id: E07
+    note: capacidade de fabricante é aceita, mas gera aviso.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e07
+      version: 1.0.0
+      requires: { x.acme.gripper: ">=1.0" }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/classroom-bot.robot.yaml
+    robot_patch: { capabilities: { x.acme.gripper: { version: "1.2" } } }
+    expected: COMPATIBLE
+    warnings: [vendor_capability]
+  - id: E08
+    note: o app não afrouxa o perfil (interseção das restrições).
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e08
+      version: 1.0.0
+      profile: amr-nav@1
+      requires: { core.sensing.range: { fov_deg: ">=90" } }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    robot_patch:
+      capabilities:
+        core.sensing.range:
+          - { name: lds, version: "1.0", kind: lidar_2d, fov_deg: 120, min_range_m: 0.12, max_range_m: 3.5, beams: 120, rate_hz: 5, frame: base_scan }
+    expected: INCOMPATIBLE
+    findings: [{capability: core.sensing.range, param: fov_deg}]
+  - id: E09
+    note: manifesto do app sem entrypoint.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e09
+      version: 1.0.0
+      profile: edu-basic@1
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: INVALID_MANIFEST
+  - id: E10
+    note: lease de braço em robô sem braço.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e10
+      version: 1.0.0
+      profile: edu-basic@1
+      leases: [base, arm]
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/turtlebot3-burger.robot.yaml
+    expected: INCOMPATIBLE
+  - id: E11
+    note: atalho de versão "1.2" equivale a ">=1.2 <2".
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e11
+      version: 1.0.0
+      requires: { core.motion.base: "1.2" }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: INCOMPATIBLE
+  - id: E12
+    note: perfil desconhecido pelo verificador não pode ser tratado como satisfeito.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e12
+      version: 1.0.0
+      profile: manip-basic@1
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/mecanum-amr.robot.yaml
+    expected: INCOMPATIBLE
+    findings: [{capability: "profile:manip-basic@1"}]
+  - id: E13
+    note: internet obrigatória só gera aviso.
+    app_inline:
+      schema: robodroid.org/app/v1
+      id: org.test.e13
+      version: 1.0.0
+      profile: edu-basic@1
+      network: { internet: required }
+      entrypoint: { runtime: python, command: a.py }
+    robot: examples/robots/classroom-bot.robot.yaml
+    expected: COMPATIBLE
+    warnings: [internet_required]
