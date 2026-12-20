@@ -1,0 +1,128 @@
+// Robodroid v1 — tipos comuns.
+// Regras (ADR-0003): só mudanças aditivas; campo removido vira `reserved`;
+// nenhum campo livre do tipo google.protobuf.Struct ("extra").
+// Unidades SI; referenciais REP-103 (x à frente, y à esquerda, z para cima) e REP-105.
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+// Versão de capacidade ou do contrato: major.minor (ADR-0002).
+message Version {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+// Cabeçalho de dados medidos.
+message Header {
+  // Momento da medida (relógio do robô; ver core.safety sobre sincronia).
+  google.protobuf.Timestamp stamp = 1;
+  // Referencial, ex.: "base_link", "odom", "map" (REP-105).
+  string frame_id = 2;
+}
+
+message Vector3 {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+}
+
+message Quaternion {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+  double w = 4;
+}
+
+message Pose {
+  Vector3 position = 1;      // m
+  Quaternion orientation = 2;
+}
+
+// Pose planar (robôs de base móvel).
+message Pose2D {
+  double x_m = 1;
+  double y_m = 2;
+  double theta_rad = 3;      // [-pi, pi], anti-horário positivo
+}
+
+message PoseStamped {
+  Header header = 1;
+  Pose pose = 2;
+}
+
+// Velocidade do corpo no referencial base_link.
+message Twist2D {
+  double vx_mps = 1;         // frente +
+  double vy_mps = 2;         // esquerda + (0 em corpos não holonômicos)
+  double wz_radps = 3;       // anti-horário +
+}
+
+// Identificador de capacidade: "core.motion.base", "ext.audio.speech", "x.acme.gripper".
+message CapabilityId {
+  string name = 1;
+  Version version = 2;
+}
+
+// Uso do lease em todo comando que move ou altera o robô (ADR-0004).
+// Comandos sem lease válido são rejeitados com ERROR_CODE_LEASE_*.
+message LeaseUse {
+  string resource = 1;       // "robot", "base", "arm", ...
+  uint64 epoch = 2;          // muda a cada novo dono
+  uint64 sequence = 3;       // crescente por dono; menor que o último visto = rejeitado
+  string token = 4;          // opaco, emitido pelo árbitro
+}
+
+// Erros tipados. Faixas: 1-99 gerais, 100-199 lease/segurança, 200-299 movimento.
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_OK = 1;
+  ERROR_CODE_INVALID_ARGUMENT = 2;
+  ERROR_CODE_UNSUPPORTED = 3;          // capacidade ou feature ausente no robô
+  ERROR_CODE_UNAVAILABLE = 4;          // temporariamente indisponível
+  ERROR_CODE_TIMEOUT = 5;
+  ERROR_CODE_CANCELLED = 6;
+  ERROR_CODE_INTERNAL = 7;
+
+  ERROR_CODE_LEASE_REQUIRED = 100;
+  ERROR_CODE_LEASE_STALE = 101;        // lease expirou sem Retain; só RetainLease reativa
+  ERROR_CODE_LEASE_NOT_OWNER = 102;
+  ERROR_CODE_LEASE_OUTDATED = 103;     // epoch antigo ou sequência fora de ordem
+  ERROR_CODE_ESTOPPED = 110;           // e-stop ativo; só o operador libera
+  ERROR_CODE_SAFETY_BLOCKED = 111;     // guardião bloqueou (limite, sensor velho, zona)
+
+  ERROR_CODE_NEEDS_CLEARANCE = 200;    // manobra impossível sem espaço livre (ADR-0008)
+  ERROR_CODE_GOAL_UNREACHABLE = 201;
+  ERROR_CODE_NOT_LOCALIZED = 202;
+}
+
+message Error {
+  ErrorCode code = 1;
+  string message = 2;        // legível por humanos; não normativo
+}
+
+// Objetivo de ação longa (manobras L1, navegação L2).
+message GoalId {
+  string id = 1;
+}
+
+enum GoalState {
+  GOAL_STATE_UNSPECIFIED = 0;
+  GOAL_STATE_ACCEPTED = 1;
+  GOAL_STATE_RUNNING = 2;
+  GOAL_STATE_SUCCEEDED = 3;
+  GOAL_STATE_FAILED = 4;
+  GOAL_STATE_CANCELLED = 5;
+  GOAL_STATE_PREEMPTED = 6;  // outro dono tomou o lease ou e-stop
+}
+
+// Tolerância declarada de pose final.
+message PoseTolerance {
+  double xy_m = 1;
+  double theta_rad = 2;
+}

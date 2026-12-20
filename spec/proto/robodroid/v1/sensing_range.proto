@@ -1,0 +1,60 @@
+// Capacidade core.sensing.range 1.0 — distâncias (lidar 2D, sonar, ToF, IR).
+// Um robô pode ter várias instâncias (ex.: "front", "rear"); o nome vem do robot.yaml.
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service RangeSensingService {
+  rpc ListRangeSensors(ListRangeSensorsRequest) returns (ListRangeSensorsResponse);
+  rpc WatchRange(WatchRangeRequest) returns (stream WatchRangeResponse);
+}
+
+enum RangeKind {
+  RANGE_KIND_UNSPECIFIED = 0;
+  RANGE_KIND_LIDAR_2D = 1;
+  RANGE_KIND_SONAR = 2;
+  RANGE_KIND_TOF = 3;
+  RANGE_KIND_INFRARED = 4;
+}
+
+// Parâmetros comparados pelo `robo check` (ex.: fov_deg >= 180).
+message RangeSensorInfo {
+  string name = 1;
+  RangeKind kind = 2;
+  string frame_id = 3;
+  double fov_deg = 4;
+  double min_range_m = 5;
+  double max_range_m = 6;
+  uint32 beams = 7;                 // 1 para sonar/ToF de feixe único
+  double rate_hz = 8;
+}
+
+message ListRangeSensorsRequest {}
+
+message ListRangeSensorsResponse {
+  repeated RangeSensorInfo sensors = 1;
+}
+
+message WatchRangeRequest {
+  string name = 1;                  // vazio = primeiro sensor declarado
+  double max_rate_hz = 2;
+}
+
+message WatchRangeResponse {
+  RangeScan scan = 1;
+}
+
+// Feixes em ordem anti-horária a partir de angle_min_rad. NaN = sem leitura;
+// +inf = além de max_range_m.
+message RangeScan {
+  Header header = 1;
+  double angle_min_rad = 2;
+  double angle_increment_rad = 3;
+  repeated float ranges_m = 4;
+}

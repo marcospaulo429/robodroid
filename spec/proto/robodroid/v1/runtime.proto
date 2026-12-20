@@ -1,0 +1,77 @@
+// Serviço de runtime: identidade do robô, capacidades declaradas e verificação de
+// compatibilidade app × robô (RF do v2: `robo check` antes de instalar; ADR-0002).
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service RuntimeService {
+  rpc GetRobotInfo(GetRobotInfoRequest) returns (GetRobotInfoResponse);
+  // Mesmo algoritmo do `robo check` offline (spec/check.md). MUST dar o mesmo resultado.
+  rpc CheckCompatibility(CheckCompatibilityRequest) returns (CheckCompatibilityResponse);
+}
+
+message RobotIdentity {
+  string manufacturer = 1;
+  string model = 2;
+  string serial = 3;
+  string firmware_version = 4;
+}
+
+// Valor de parâmetro tipado. O nome e a unidade vêm da ficha da capacidade
+// (spec/capabilities/*.md); não há parâmetros livres fora da ficha (ADR-0003).
+message ParamValue {
+  oneof kind {
+    double number = 1;
+    bool flag = 2;
+    string text = 3;        // enumerações textuais definidas na ficha
+  }
+}
+
+message CapabilityDescriptor {
+  CapabilityId id = 1;
+  string instance = 2;                    // vazio = instância única
+  map<string, ParamValue> params = 3;
+  repeated string features = 4;           // feature flags opcionais da ficha
+}
+
+message GetRobotInfoRequest {}
+
+message GetRobotInfoResponse {
+  RobotIdentity identity = 1;
+  Version contract_version = 2;           // robodroid.v1 → {1, minor}
+  repeated CapabilityDescriptor capabilities = 3;
+  repeated string profiles = 4;           // perfis que o robô satisfaz, ex.: "edu-basic@1"
+}
+
+message CheckCompatibilityRequest {
+  // Conteúdo do app.yaml (YAML ou JSON) — validado contra spec/schema/app.schema.json.
+  string app_manifest = 1;
+}
+
+enum CheckVerdict {
+  CHECK_VERDICT_UNSPECIFIED = 0;
+  CHECK_VERDICT_COMPATIBLE = 1;
+  CHECK_VERDICT_COMPATIBLE_DEGRADED = 2;  // falta só capacidade `optional`
+  CHECK_VERDICT_INCOMPATIBLE = 3;
+  CHECK_VERDICT_INVALID_MANIFEST = 4;
+}
+
+message CheckFinding {
+  string capability = 1;
+  string param = 2;                       // vazio = a capacidade toda
+  string required = 3;                    // restrição do app, ex.: ">=180"
+  string actual = 4;                      // valor do robô, ou "ausente"
+  bool optional = 5;
+  string message = 6;
+}
+
+message CheckCompatibilityResponse {
+  CheckVerdict verdict = 1;
+  repeated CheckFinding findings = 2;
+}

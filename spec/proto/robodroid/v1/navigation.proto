@@ -1,0 +1,63 @@
+// Capacidade core.navigation 1.0 — L2, intenção (ADR-0008).
+// MUST: só declarada junto com core.localization e core.motion.base.
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service NavigationService {
+  rpc StartGoTo(StartGoToRequest) returns (StartGoToResponse);
+  rpc StartFollowPath(StartFollowPathRequest) returns (StartFollowPathResponse);
+  rpc WatchNavigation(WatchNavigationRequest) returns (stream WatchNavigationResponse);
+  rpc CancelNavigation(CancelNavigationRequest) returns (CancelNavigationResponse);
+}
+
+message StartGoToRequest {
+  LeaseUse lease = 1;
+  Pose2D target = 2;                // em "map"
+  bool ignore_final_heading = 3;
+  double max_speed_mps = 4;         // 0 = padrão do robô
+}
+
+message StartFollowPathRequest {
+  LeaseUse lease = 1;
+  repeated Pose2D waypoints = 2;    // em "map"
+  double max_speed_mps = 3;
+}
+
+message StartGoToResponse {
+  Error error = 1;                  // ex.: NOT_LOCALIZED, GOAL_UNREACHABLE
+  GoalId goal_id = 2;
+}
+
+message StartFollowPathResponse {
+  Error error = 1;
+  GoalId goal_id = 2;
+}
+
+message WatchNavigationRequest {
+  GoalId goal_id = 1;
+}
+
+message WatchNavigationResponse {
+  GoalId goal_id = 1;
+  GoalState state = 2;
+  Pose2D current = 3;
+  double distance_remaining_m = 4;
+  uint32 recoveries = 5;            // tentativas de recuperação até agora
+  Error error = 6;
+}
+
+message CancelNavigationRequest {
+  LeaseUse lease = 1;
+  GoalId goal_id = 2;
+}
+
+message CancelNavigationResponse {
+  Error error = 1;
+}

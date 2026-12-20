@@ -1,0 +1,203 @@
+// core.safety 1.0 — árbitro de leases, e-stop lógico e eventos do guardião (ADR-0004).
+// Modelo inspirado no Spot SDK (lease_service.proto, estop.proto; ver
+// docs/pesquisa/11-verificacoes-seguranca.md), com uma diferença deliberada:
+// lease stale NÃO é reativado por um comando de movimento (o Spot reativa).
+// Reentrada exige RetainLease explícito, nunca automática (lição SOTER).
+//
+// Este padrão e suas implementações de referência não são segurança funcional
+// certificada (texto completo em spec/README.md).
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+// ---------------------------------------------------------------- Leases
+service LeaseService {
+  // Obtém o recurso se estiver livre ou stale.
+  rpc AcquireLease(AcquireLeaseRequest) returns (AcquireLeaseResponse);
+  // Toma o recurso mesmo com dono ativo. MUST: só credencial de operador; sempre registrado.
+  rpc TakeLease(TakeLeaseRequest) returns (TakeLeaseResponse);
+  // Heartbeat. SHOULD ser enviado a cada lease_timeout/3.
+  rpc RetainLease(RetainLeaseRequest) returns (RetainLeaseResponse);
+  rpc ReturnLease(ReturnLeaseRequest) returns (ReturnLeaseResponse);
+  rpc ListLeases(ListLeasesRequest) returns (ListLeasesResponse);
+}
+
+// Recursos são hierárquicos: "robot" contém "base", "arm", ... Deter "robot" implica
+// deter todos os filhos; pedir um filho falha se outro cliente detém o pai.
+message LeaseGrant {
+  LeaseUse lease = 1;
+  google.protobuf.Duration lease_timeout = 2;   // do robot.yaml (safety.lease_timeout_s)
+  string holder = 3;                            // id do app ou do operador
+}
+
+enum LeaseStatus {
+  LEASE_STATUS_UNSPECIFIED = 0;
+  LEASE_STATUS_OK = 1;
+  LEASE_STATUS_RESOURCE_ALREADY_CLAIMED = 2;
+  LEASE_STATUS_INVALID_RESOURCE = 3;
+  LEASE_STATUS_NOT_AUTHORIZED = 4;              // ex.: TakeLease sem credencial de operador
+  LEASE_STATUS_OLDER = 5;                       // sequência menor que a última vista
+  LEASE_STATUS_REVOKED = 6;                     // outro tomou (epoch novo)
+  LEASE_STATUS_STALE = 7;                       // heartbeat perdido; robô em parada Cat. 2
+  LEASE_STATUS_WRONG_EPOCH = 8;
+  LEASE_STATUS_ESTOPPED = 9;
+}
+
+message AcquireLeaseRequest {
+  string resource = 1;
+}
+
+message AcquireLeaseResponse {
+  LeaseStatus status = 1;
+  LeaseGrant grant = 2;
+  string current_holder = 3;                    // se RESOURCE_ALREADY_CLAIMED
+}
+
+message TakeLeaseRequest {
+  string resource = 1;
+  string reason = 2;                            // vai para o log
+}
+
+message TakeLeaseResponse {
+  LeaseStatus status = 1;
+  LeaseGrant grant = 2;
+}
+
+message RetainLeaseRequest {
+  LeaseUse lease = 1;
+}
+
+message RetainLeaseResponse {
+  LeaseStatus status = 1;
+  // Se o lease estava STALE e ninguém o adquiriu, Retain o reativa e devolve OK;
+  // o robô permanece parado até o próximo comando explícito.
+}
+
+message ReturnLeaseRequest {
+  LeaseUse lease = 1;
+}
+
+message ReturnLeaseResponse {
+  LeaseStatus status = 1;
+}
+
+message ListLeasesRequest {}
+
+message LeaseInfo {
+  string resource = 1;
+  string holder = 2;
+  uint64 epoch = 3;
+  bool stale = 4;
+  google.protobuf.Timestamp last_retain = 5;
+}
+
+message ListLeasesResponse {
+  repeated LeaseInfo leases = 1;
+}
+
+// ---------------------------------------------------------------- E-stop lógico
+// Complementa (nunca substitui) o e-stop de hardware. Um endpoint de e-stop é um
+// cliente (ex.: controle do operador) que faz check-in periódico; se para de fazer
+// check-in, o robô para na categoria configurada.
+service EstopService {
+  rpc RegisterEndpoint(RegisterEndpointRequest) returns (RegisterEndpointResponse);
+  rpc EstopCheckIn(EstopCheckInRequest) returns (EstopCheckInResponse);
+  rpc GetEstopStatus(GetEstopStatusRequest) returns (GetEstopStatusResponse);
+}
+
+enum StopCategory {
+  STOP_CATEGORY_UNSPECIFIED = 0;
+  STOP_CATEGORY_0 = 1;                          // corta energia imediatamente (IEC 60204-1)
+  STOP_CATEGORY_1 = 2;                          // parada controlada, depois corta energia
+  STOP_CATEGORY_2 = 3;                          // parada controlada, mantém energia
+}
+
+enum EstopLevel {
+  ESTOP_LEVEL_UNSPECIFIED = 0;
+  ESTOP_LEVEL_NONE = 1;                         // liberado
+  ESTOP_LEVEL_STOP = 2;                         // parada na categoria do endpoint
+}
+
+message EstopEndpointConfig {
+  string name = 1;
+  // Sem check-in por `timeout` → parada Cat. 1 (ou Cat. 0 se o manifesto exigir).
+  google.protobuf.Duration timeout = 2;
+  // Limite para cortar energia após o início da parada controlada.
+  google.protobuf.Duration cut_power_timeout = 3;
+  StopCategory category = 4;
+}
+
+message RegisterEndpointRequest {
+  EstopEndpointConfig config = 1;
+}
+
+message RegisterEndpointResponse {
+  Error error = 1;
+  string endpoint_id = 2;
+  uint64 first_challenge = 3;
+}
+
+// Check-in com desafio/resposta para provar que o cliente está vivo e não é
+// repetição de mensagem antiga. Regra v1: response = NOT bit a bit de challenge.
+// SHOULD: check-in a cada timeout/3.
+message EstopCheckInRequest {
+  string endpoint_id = 1;
+  uint64 challenge = 2;
+  uint64 response = 3;
+  EstopLevel level = 4;
+}
+
+message EstopCheckInResponse {
+  Error error = 1;
+  uint64 next_challenge = 2;
+}
+
+message GetEstopStatusRequest {}
+
+enum StopCause {
+  STOP_CAUSE_UNSPECIFIED = 0;
+  STOP_CAUSE_HARDWARE_ESTOP = 1;
+  STOP_CAUSE_ENDPOINT_COMMAND = 2;
+  STOP_CAUSE_ENDPOINT_TIMEOUT = 3;
+  STOP_CAUSE_LEASE_STALE = 4;
+  STOP_CAUSE_COMMAND_EXPIRED = 5;
+  STOP_CAUSE_SENSOR_STALE = 6;
+  STOP_CAUSE_LIMIT_VIOLATION = 7;
+}
+
+message GetEstopStatusResponse {
+  bool stopped = 1;
+  StopCategory category = 2;
+  repeated StopCause causes = 3;
+  bool hardware_estop_present = 4;
+  // MUST: liberação de e-stop só pelo operador; mudar configuração com motores
+  // energizados é proibido.
+}
+
+// ---------------------------------------------------------------- Eventos do guardião
+service GuardianService {
+  rpc WatchSafetyEvents(WatchSafetyEventsRequest) returns (stream WatchSafetyEventsResponse);
+}
+
+message WatchSafetyEventsRequest {}
+
+message WatchSafetyEventsResponse {
+  SafetyEvent event = 1;
+}
+
+message SafetyEvent {
+  google.protobuf.Timestamp stamp = 1;
+  StopCause cause = 2;
+  StopCategory category = 3;
+  string resource = 4;
+  string holder = 5;
+  string detail = 6;
+}

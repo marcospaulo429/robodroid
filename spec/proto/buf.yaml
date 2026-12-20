@@ -1,0 +1,11 @@
+# Configuração do buf (não executada nesta fase; buf não está instalado).
+# Recomendações verificadas em docs/pesquisa/11-verificacoes-seguranca.md.
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

@@ -1,0 +1,180 @@
+// Capacidade core.motion.base 1.0 — movimento de base planar em camadas (ADR-0008).
+// L0: velocidade com envelope. L1: manobras com pose final garantida.
+// L2 (go_to, follow_path) fica em navigation.proto (core.navigation).
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "google/protobuf/duration.proto";
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service MotionBaseService {
+  // Envelope declarado no robot.yaml (somente leitura).
+  rpc GetEnvelope(GetEnvelopeRequest) returns (GetEnvelopeResponse);
+
+  // L0. MUST: o comando expira após `validity` (máx. envelope.max_command_validity);
+  // sem novo comando o guardião para (Cat. 2). O pedido é projetado no envelope.
+  rpc SetVelocity(SetVelocityRequest) returns (SetVelocityResponse);
+
+  // Parada controlada imediata (não é e-stop; não exige lease válido de outro dono).
+  rpc Stop(StopRequest) returns (StopResponse);
+
+  // L1. Ações longas: Start* devolve GoalId; progresso por WatchManeuver; cancelamento
+  // por CancelManeuver. O serviço garante a pose final dentro da tolerância, não o caminho.
+  rpc StartManeuver(StartManeuverRequest) returns (StartManeuverResponse);
+  rpc WatchManeuver(WatchManeuverRequest) returns (stream WatchManeuverResponse);
+  rpc CancelManeuver(CancelManeuverRequest) returns (CancelManeuverResponse);
+
+  // Odometria (referencial odom).
+  rpc WatchOdometry(WatchOdometryRequest) returns (stream WatchOdometryResponse);
+}
+
+// Cinemática declarada. Espelha a seção capabilities.core.motion.base do robot.yaml.
+message MotionEnvelope {
+  bool holonomic = 1;                 // aceita vy != 0
+  bool can_rotate_in_place = 2;       // wz != 0 com vx = vy = 0
+  double min_turn_radius_m = 3;       // 0 se gira no lugar
+  double max_vx_mps = 4;              // frente
+  double max_reverse_vx_mps = 5;      // ré (0 = não anda de ré)
+  double max_vy_mps = 6;
+  double max_wz_radps = 7;
+  double max_linear_accel_mps2 = 8;
+  double max_angular_accel_radps2 = 9;
+  google.protobuf.Duration max_command_validity = 10;   // ex.: 0,5 s
+  PoseTolerance l1_tolerance = 11;    // tolerância garantida em manobras L1
+  Locomotion locomotion = 12;
+}
+
+enum Locomotion {
+  LOCOMOTION_UNSPECIFIED = 0;
+  LOCOMOTION_DIFFERENTIAL = 1;
+  LOCOMOTION_ACKERMANN = 2;
+  LOCOMOTION_OMNI = 3;                // mecanum, omni-wheels
+  LOCOMOTION_LEGGED = 4;
+  LOCOMOTION_TRACKED = 5;
+  LOCOMOTION_OTHER = 6;
+}
+
+message GetEnvelopeRequest {}
+
+message GetEnvelopeResponse {
+  MotionEnvelope envelope = 1;
+}
+
+message SetVelocityRequest {
+  LeaseUse lease = 1;
+  Twist2D velocity = 2;
+  // Por quanto tempo o comando vale. 0 = usar max_command_validity.
+  google.protobuf.Duration validity = 3;
+}
+
+enum LimitReason {
+  LIMIT_REASON_UNSPECIFIED = 0;
+  LIMIT_REASON_NONE = 1;
+  LIMIT_REASON_SPEED = 2;             // acima do máximo
+  LIMIT_REASON_ACCEL = 3;
+  LIMIT_REASON_NON_HOLONOMIC = 4;     // vy descartado
+  LIMIT_REASON_TURN_RADIUS = 5;       // wz ajustado ao raio mínimo
+  LIMIT_REASON_NO_ROTATE_IN_PLACE = 6;
+  LIMIT_REASON_NO_REVERSE = 7;
+  LIMIT_REASON_SAFETY = 8;            // guardião reduziu (zona, obstáculo)
+}
+
+message SetVelocityResponse {
+  Error error = 1;
+  Twist2D applied = 2;                // comando efetivamente enviado
+  bool limited = 3;
+  repeated LimitReason reasons = 4;
+}
+
+message StopRequest {
+  LeaseUse lease = 1;                 // opcional: qualquer cliente autenticado pode pedir parada
+}
+
+message StopResponse {
+  Error error = 1;
+}
+
+message TurnBy {
+  double angle_rad = 2;               // + anti-horário
+}
+
+message TurnTo {
+  double heading_rad = 2;             // no referencial odom
+}
+
+message Advance {
+  double distance_m = 2;              // negativo = ré, se suportada
+  double max_speed_mps = 3;           // 0 = padrão do robô
+}
+
+message GoToLocalPose {
+  Pose2D target = 2;                  // relativa à pose atual (base_link no instante do pedido)
+  double max_speed_mps = 3;
+}
+
+// Uma manobra por pedido. Novas manobras entram como novos campos do oneof (aditivo).
+message StartManeuverRequest {
+  LeaseUse lease = 1;
+  oneof maneuver {
+    TurnBy turn_by = 2;
+    TurnTo turn_to = 3;
+    Advance advance = 4;
+    GoToLocalPose go_to_local_pose = 5;
+  }
+}
+
+message StartManeuverResponse {
+  Error error = 1;                    // ex.: NEEDS_CLEARANCE já na aceitação
+  GoalId goal_id = 2;
+}
+
+// Como o corpo cumpriu a manobra (informativo; o app não deve depender disso).
+enum ManeuverStrategy {
+  MANEUVER_STRATEGY_UNSPECIFIED = 0;
+  MANEUVER_STRATEGY_IN_PLACE = 1;
+  MANEUVER_STRATEGY_ARC = 2;
+  MANEUVER_STRATEGY_THREE_POINT = 3;
+  MANEUVER_STRATEGY_GAIT = 4;
+  MANEUVER_STRATEGY_STRAFE = 5;
+}
+
+message WatchManeuverRequest {
+  GoalId goal_id = 1;
+}
+
+message WatchManeuverResponse {
+  GoalId goal_id = 1;
+  GoalState state = 2;
+  ManeuverStrategy strategy = 3;
+  double progress = 4;                // 0..1
+  Pose2D remaining = 5;               // erro até o alvo
+  Error error = 6;                    // preenchido em FAILED/PREEMPTED
+}
+
+message WatchOdometryRequest {
+  double max_rate_hz = 1;             // 0 = taxa nativa
+}
+
+message WatchOdometryResponse {
+  Odometry odometry = 1;
+}
+
+message Odometry {
+  Header header = 1;                  // frame_id = "odom"
+  Pose2D pose = 2;
+  Twist2D velocity = 3;
+}
+
+message CancelManeuverRequest {
+  LeaseUse lease = 1;
+  GoalId goal_id = 2;
+}
+
+message CancelManeuverResponse {
+  Error error = 1;
+}

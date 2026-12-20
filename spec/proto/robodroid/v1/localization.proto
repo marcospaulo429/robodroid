@@ -1,0 +1,60 @@
+// Capacidade core.localization 1.0 — pose do robô no referencial "map" (ADR-0011).
+// Exigida por core.navigation (L2).
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service LocalizationService {
+  rpc GetLocalizationInfo(GetLocalizationInfoRequest) returns (GetLocalizationInfoResponse);
+  rpc WatchPose(WatchPoseRequest) returns (stream WatchPoseResponse);
+  // Pose inicial dada pelo operador ou app (ex.: AMCL). Exige lease de "base".
+  rpc SetInitialPose(SetInitialPoseRequest) returns (SetInitialPoseResponse);
+}
+
+enum LocalizationMethod {
+  LOCALIZATION_METHOD_UNSPECIFIED = 0;
+  LOCALIZATION_METHOD_MAP_BASED = 1;      // mapa prévio (AMCL, etc.)
+  LOCALIZATION_METHOD_SLAM = 2;
+  LOCALIZATION_METHOD_BEACONS = 3;        // marcadores, UWB
+  LOCALIZATION_METHOD_GNSS = 4;
+}
+
+message GetLocalizationInfoRequest {}
+
+message GetLocalizationInfoResponse {
+  LocalizationMethod method = 1;
+  string map_frame = 2;                   // normalmente "map"
+  bool three_d = 3;                       // false = planar
+}
+
+message WatchPoseRequest {
+  double max_rate_hz = 1;
+}
+
+message WatchPoseResponse {
+  LocalizedPose pose = 1;
+}
+
+message LocalizedPose {
+  Header header = 1;                      // frame_id = "map"
+  Pose2D pose = 2;
+  // Covariância 3x3 (x, y, theta) em ordem de linhas.
+  repeated double covariance = 3;
+  bool localized = 4;                     // false = pose não confiável
+}
+
+message SetInitialPoseRequest {
+  LeaseUse lease = 1;
+  Pose2D pose = 2;
+  repeated double covariance = 3;
+}
+
+message SetInitialPoseResponse {
+  Error error = 1;
+}
