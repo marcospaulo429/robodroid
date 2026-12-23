@@ -172,6 +172,8 @@ enum StopCause {
   STOP_CAUSE_COMMAND_EXPIRED = 5;
   STOP_CAUSE_SENSOR_STALE = 6;
   STOP_CAUSE_LIMIT_VIOLATION = 7;
+  STOP_CAUSE_OBSTACLE = 8;             // safety.obstacle_stop
+  STOP_CAUSE_CONTACT = 9;              // comandado e sem sair do lugar
 }
 
 message GetEstopStatusResponse {

@@ -1,0 +1,48 @@
+# Mobi (WEG), base diferencial com lidar. Os números do corpo são os de akc-harness/src/akc_harness/robots/mobi/geometry.py
+# (um teste de lá confere), e valem iguais no simulador e no robô real.
+schema: robodroid.org/robot/v1
+identity: { manufacturer: WEG, model: Mobi, class: industrial }
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: differential
+    holonomic: false
+    can_rotate_in_place: true
+    min_turn_radius_m: 0
+    max_vx_mps: 0.30                # DrivePolicy.max_vx (o robô chega a 0,5)
+    max_reverse_vx_mps: 0.30
+    max_wz_radps: 0.60              # DrivePolicy.max_wz (o robô chega a 1,2)
+    max_linear_accel_mps2: 0.6      # rampa de 0,5 s até o máximo, como hoje
+    max_angular_accel_radps2: 1.2
+    l1_tolerance_xy_m: 0.08
+    l1_tolerance_theta_rad: 0.07
+  core.localization: { version: "1.0", method: slam, three_d: false }
+  core.navigation: { version: "1.0", dynamic_obstacles: false, max_speed_mps: 0.30 }
+  core.sensing.range:
+    - name: lidar
+      version: "1.0"
+      kind: lidar_2d
+      fov_deg: 360
+      min_range_m: 0.05
+      max_range_m: 12.0
+      beams: 720
+      rate_hz: 10
+      frame: laser
+      mount_x_m: 0.20               # LIDAR_MOUNT: valor do gêmeo; FALTA CONFIRMAR no robô real
+      mount_y_m: 0.0
+  ext.places: { version: "1.0" }
+safety:
+  hardware_estop: { present: false, kind: none }     # CONFIRMAR antes do robô real
+  default_stop_category: 2
+  lease_timeout_s: 1.5
+  command_validity_s: 0.5
+  sensor_staleness_s: { core.sensing.range: 0.5 }
+  obstacle_stop: { margin_m: 0.08, reaction_s: 0.25, brake_mps2: 0.6, slow_m: 0.5, min_scale: 0.3, turn_horizon_s: 0.6, min_points: 2 }
+  limits: { max_speed_mps: 0.30, max_angular_radps: 0.60 }
+geometry:
+  footprint_m: [[-0.289, -0.249], [0.289, -0.249], [0.289, 0.263], [-0.289, 0.263]]
+  turn_center_m: [0.147948, 0.007]  # centro do eixo das rodas
+binding:
+  adapter: custom
+  options: { kind: sim, address: "127.0.0.1:7200" }
+lifecycle: { offline_capable: true, end_of_life: "Contrato e runtime abertos; o robô segue comandável sem serviço externo." }

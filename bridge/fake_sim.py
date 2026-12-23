@@ -16,8 +16,12 @@ PLACES = {"start": [0.0, 0.0, 0.0], "button": [2.0, 1.0, math.pi / 2], "table": 
 
 
 class FakeSim:
-    def __init__(self, port=0, mode="lockstep", speed=1.0, wall=None, button="button"):
+    def __init__(self, port=0, mode="lockstep", speed=1.0, wall=None, button="button", segments=None,
+                 turn_center=(0.0, 0.0)):
         self.speed, self.wall = speed, wall          # wall: x a partir do qual o robô não anda
+        self.segments = segments                     # paredes [((x, y), (x, y))]: liga o lidar e barra o robô pontual
+        self.turn_center = turn_center               # ponto do corpo que fica parado num giro
+        self.lidar_on = True                         # False: o lidar congela na última leitura
         self.button = button                         # nome do lugar do botão neste mundo
         self.places = {button if k == "button" else k: v for k, v in PLACES.items()}
         self.pose, self.t, self.pressed, self.frozen = [0.0, 0.0, 0.0], 0.0, False, False
@@ -29,7 +33,7 @@ class FakeSim:
             {"control_hz": 1 / DT, "places": self.places,
              "cameras": {"head": {"width_px": 640, "height_px": 480, "hfov_deg": 132.5}},
              "action_spec": {"embodiment": "g1_dex3", "groups": groups, "height": [0.4, 0.8]},
-             "supports": ["core.localization", "core.navigation", "core.sensing.camera", "ext.places",
+             "supports": [*(["core.sensing.range"] if segments is not None else []), "core.localization", "core.navigation", "core.sensing.camera", "ext.places",
                           "ext.state.joints", "ext.action.whole_body", "x.sim.oracle"]},
             port=port, mode=mode,
             handlers={"plan": self.plan, "image": self.image, "judge": self.judge, "reset": self.reset})
@@ -54,14 +58,38 @@ class FakeSim:
         return {}
 
     # ---------------------------------------------------- mundo
+    def lidar(self, beams=240, mount=0.20):
+        px, py, yaw = self.pose
+        ox, oy = px + mount * math.cos(yaw), py + mount * math.sin(yaw)
+        ranges = []
+        for i in range(beams):
+            a = yaw - math.pi + i * 2 * math.pi / beams
+            dx, dy, best = math.cos(a), math.sin(a), math.inf
+            for (x1, y1), (x2, y2) in self.segments:
+                ex, ey = x2 - x1, y2 - y1
+                den = dx * ey - dy * ex
+                if abs(den) > 1e-12:
+                    r = ((x1 - ox) * ey - (y1 - oy) * ex) / den
+                    u = ((x1 - ox) * dy - (y1 - oy) * dx) / den
+                    if r > 0 and 0 <= u <= 1:
+                        best = min(best, r)
+            ranges.append(best if best < 12 else 0.0)
+        return {"angle_min": -math.pi, "angle_increment": 2 * math.pi / beams, "ranges": ranges, "t": self.t}
+
     def state(self):
-        return {"t": self.t, "pose": list(self.pose), "oracle": {self.button: self.pressed},
+        if self.segments is not None and self.lidar_on:
+            self.scan = self.lidar()
+        scans = {"scans": {"lidar": self.scan}} if self.segments is not None else {}
+        return {**scans, "t": self.t, "pose": list(self.pose), "oracle": {self.button: self.pressed},
                 "joints": {"measured": self.held["joints"], "commanded": self.held["joints"], "height": self.held["height"]}}
 
     def apply(self, command):
         vx, vy, wz = command["base"]
         self.commands.append((tuple(command["base"]), command["posture"]))
         x, y, a = self.pose
+        cx, cy = self.turn_center
+        x += cx * (math.cos(a) - math.cos(a + wz * DT)) - cy * (math.sin(a) - math.sin(a + wz * DT))
+        y += cx * (math.sin(a) - math.sin(a + wz * DT)) + cy * (math.cos(a) - math.cos(a + wz * DT))
         a += wz * DT
         x += (vx * math.cos(a) - vy * math.sin(a)) * DT
         y += (vx * math.sin(a) + vy * math.cos(a)) * DT

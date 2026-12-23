@@ -23,3 +23,4 @@ Uma linha por decisão, em ordem cronológica. Detalhe em `docs/adr/`.
 | 2026-12-23 | [0016](adr/0016-corpo-inteiro-pelo-guardiao.md) | Ações de corpo inteiro em blocos, pelo guardião; parada = base a zero e postura mantida. | proposto |
 | 2026-12-23 | [0017](adr/0017-skills-como-apps-com-sub-lease.md) | Skills (VLA ou programadas) são apps iniciados pelo runtime com lease emprestado. | proposto |
 | 2026-12-23 | [0018](adr/0018-ponte-de-simulador-e-dois-relogios.md) | Uma ponte para todos os simuladores; relógio do robô e de parede; juiz só para encerrar skill. | proposto |
+| 2026-12-23 | [0019](adr/0019-parada-por-obstaculo-no-guardiao.md) | Parada por obstáculo e por contato no guardião, com o corpo descrito no manifesto. | proposto |

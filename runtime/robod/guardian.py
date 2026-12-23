@@ -6,6 +6,7 @@ import queue
 import threading
 import time
 
+from . import obstacles
 from .adapters import AdapterLost, Posture
 
 log = logging.getLogger("robod.guardian")
@@ -110,6 +111,8 @@ class Guardian:
         self.subscribers = []
         self.was_stopped = False
         self.was_stale_sensor = False
+        self.body = cfg.body                 # None = o manifesto não pede parada por obstáculo
+        self.contact = obstacles.Contact()
         self.power_cut = False
         self._run = False
 
@@ -156,6 +159,20 @@ class Guardian:
             return "SAFETY_BLOCKED"
         return None
 
+    def clear(self, v):
+        """Parada por obstáculo. -> (fator de velocidade, motivo); 0 = não pode."""
+        if self.body is None or max(map(abs, v)) <= EPS:
+            return 1.0, ""
+        points, oldest, now = [], 0.0, self.clock()
+        for s in self.cfg.range_sensors:
+            scan = self.adapter.range_scan(s["name"])
+            if scan is None:
+                return 0.0, f"sensor {s['name']} sem leitura"
+            mount = tuple(float(s.get(k, 0.0)) for k in ("mount_x_m", "mount_y_m", "mount_yaw_rad"))
+            points += obstacles.scan_points(scan, mount)
+            oldest = max(oldest, now - scan.received)
+        return obstacles.check(points, *v, oldest, self.body)
+
     # ------------------------------------------------------------ comandos
     def command(self, lease_epoch, vx, vy, wz, validity_s, posture=None):
         """Chamado depois de o lease ser autorizado. -> (erro | None, aplicado, motivos)"""
@@ -163,6 +180,13 @@ class Guardian:
         if err:
             return err, ZERO, []
         vx, vy, wz, reasons = project(self.cfg.envelope, vx, vy, wz)
+        scale, why = self.clear((vx, vy, wz))
+        if scale == 0:
+            self.emit("OBSTACLE", 2, detail=why)
+            self.stop()
+            return "SAFETY_BLOCKED", ZERO, ["SAFETY"]
+        if scale < 1:
+            reasons = reasons + ["SAFETY"]
         max_validity = self.cfg.command_validity_s
         validity = min(validity_s, max_validity) if validity_s > 0 else max_validity
         if posture is not None:
@@ -175,7 +199,7 @@ class Guardian:
             self.posture = posture
             self.waiting = False
         self.wake()
-        return None, (vx, vy, wz), reasons
+        return None, (vx * scale, vy * scale, wz * scale), reasons
 
     def stop(self):
         """Base parada; a postura fica como está (num humanoide, juntas em zero seriam um movimento)."""
@@ -183,6 +207,12 @@ class Guardian:
             self.target, self.expires, self.epoch = ZERO, 0.0, 0
             self.posture, self.waiting = None, False
         self.wake()
+
+    def halt(self, error):
+        """Parada por segurança: a ação em curso falha com `error`."""
+        if self.activities is not None:
+            self.activities.preempt("FAILED", error)
+        self.stop()
 
     def await_next(self):
         """Fim de bloco: base a zero no próximo ciclo; no lockstep, o próximo ciclo espera o próximo comando."""
@@ -226,6 +256,13 @@ class Guardian:
 
         stale = self.stale_sensors()
         with self.lock:
+            wanted = self.target
+        # Um comando vale vários ciclos: o obstáculo é conferido em todos, com a leitura mais nova.
+        scale, why = (1.0, "") if stopped or stale else self.clear(wanted)
+        if scale == 0:
+            self.emit("OBSTACLE", 2, detail=why)
+            self.halt("SAFETY_BLOCKED")
+        with self.lock:
             moving = self.target != ZERO
             if stale and moving and not self.was_stale_sensor:
                 self.emit("SENSOR_STALE", 2, detail=",".join(stale))
@@ -242,7 +279,7 @@ class Guardian:
                 self.output = ZERO   # sem rampa
             else:
                 e = self.cfg.envelope
-                t = self.target
+                t = tuple(v * scale for v in self.target)
                 self.output = (_ramp(self.output[0], t[0], e.max_accel * dt),
                                _ramp(self.output[1], t[1], e.max_accel * dt),
                                _ramp(self.output[2], t[2], e.max_alpha * dt))
@@ -253,6 +290,11 @@ class Guardian:
         self.adapter.send(out, posture)
         if self.activities is not None:
             self.activities.sent()
+        if self.body is not None:
+            stuck = self.contact.update(self.clock(), self.adapter.odometry(), out, dt)
+            if stuck:
+                self.emit("CONTACT", 2, detail=stuck)
+                self.halt("SAFETY_BLOCKED")
         # Cat. 0 corta já; Cat. 1 corta depois de parado.
         cut = stopped and (category == 0 or (category == 1 and out == ZERO))
         if cut != self.power_cut:

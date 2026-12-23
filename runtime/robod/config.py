@@ -6,6 +6,8 @@ import yaml
 
 import robo_check
 
+from . import obstacles
+
 # Só anunciamos o que o robod executa de verdade. Anunciar mais daria falso "compatível".
 # Além disso, `restrict` tira o que o adaptador do robô não cumpre.
 IMPLEMENTED = ("core.safety", "core.motion.base", "core.sensing.range", "core.localization", "core.navigation",
@@ -40,6 +42,7 @@ class Config:
     range_sensors: list
     skipped: list            # capacidades declaradas e não implementadas
     nav_speed: float = 0.0
+    body: object = None      # obstacles.Body, se o manifesto pede parada por obstáculo
 
     def restrict(self, supports):
         """Mantém só o que o adaptador cumpre. ext.skill depende das skills carregadas, não do adaptador."""
@@ -88,6 +91,10 @@ def from_dict(robot):
         max_speed=lin,
     )
     filtered = dict(robot, capabilities={k: v for k, v in caps.items() if k in IMPLEMENTED})
+    try:
+        body = obstacles.from_manifest(robot)
+    except (TypeError, ValueError) as e:
+        raise robo_check.Invalid(str(e)) from None
     return Config(
         robot=filtered,
         envelope=env,
@@ -98,4 +105,5 @@ def from_dict(robot):
         range_sensors=list(caps.get("core.sensing.range") or []),
         skipped=sorted(k for k in caps if k not in IMPLEMENTED),
         nav_speed=min(float((caps.get("core.navigation") or {}).get("max_speed_mps", 0)), env.max_vx),
+        body=body,
     )

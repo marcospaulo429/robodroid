@@ -35,4 +35,4 @@ safety:
 binding:
   adapter: custom
   options: { kind: sim, address: "127.0.0.1:7200" }
-lifecycle: { offline_capable: true }
+lifecycle: { offline_capable: true, end_of_life: "Simulado: o código e o cenário ficam no repositório." }

@@ -51,3 +51,4 @@ binding:
       # hardware_estop: /estop      # std_msgs/Bool, true = apertado
 lifecycle:
   offline_capable: true
+  end_of_life: TROQUE               # o que continua funcionando se o fabricante sair do mercado

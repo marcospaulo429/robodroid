@@ -54,6 +54,20 @@
           "description": "Prazo de validade por capacidade de sensor crítico; dado mais velho → parada Cat. 2.",
           "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
         },
+        "obstacle_stop": {
+          "type": "object",
+          "description": "Parada por obstáculo pelo guardião. Exige core.sensing.range com prazo de validade e geometry.footprint_m. {} = valores padrão.",
+          "additionalProperties": false,
+          "properties": {
+            "margin_m": { "type": "number", "minimum": 0 },
+            "reaction_s": { "type": "number", "minimum": 0 },
+            "brake_mps2": { "type": "number", "exclusiveMinimum": 0 },
+            "slow_m": { "type": "number", "minimum": 0 },
+            "min_scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "turn_horizon_s": { "type": "number", "minimum": 0 },
+            "min_points": { "type": "integer", "minimum": 1 }
+          }
+        },
         "limits": {
           "type": "object",
           "additionalProperties": false,
@@ -103,6 +117,11 @@
           "type": "array",
           "description": "Polígono no base_link, [[x,y],...].",
           "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        },
+        "turn_center_m": {
+          "type": "array",
+          "description": "Ponto do base_link em torno do qual o robô gira, [x,y]. Padrão: a origem.",
+          "items": { "type": "number" }, "minItems": 2, "maxItems": 2
         },
         "radius_m": { "type": "number", "minimum": 0 }
       }

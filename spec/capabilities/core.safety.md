@@ -21,6 +21,9 @@ Sempre presente; não aparece em `requires`. Contrato: `safety.proto`. Decisão:
    **Só o operador libera.** Liberar não religa movimento sozinho.
 10. Mudança de configuração com motores energizados é proibida.
 11. Todo evento de parada aparece em `WatchSafetyEvents` e no log.
+12. Se o manifesto traz `safety.obstacle_stop`: comando que levaria o corpo (`geometry.footprint_m` + margem) a um
+    obstáculo é reduzido ou recusado com `ERROR_CODE_SAFETY_BLOCKED`; sem leitura válida do sensor, recusado.
+    Afastar-se do obstáculo MUST continuar possível (ADR-0019).
 
 ## Parâmetros (do `robot.yaml`, seção `safety`)
 | Nome | Unidade | Regra |
@@ -43,3 +46,5 @@ Sempre presente; não aparece em `requires`. Contrato: `safety.proto`. Decisão:
 | S7 | app tenta publicar direto no DDS/serial | sem efeito no atuador |
 | S8 | velocidade acima do limite | aplicada ≤ limite, `limited = true` |
 | S9 | liberar e-stop por cliente não operador | recusado |
+| S10 | mandar andar ou girar contra um obstáculo (com `obstacle_stop`) | para sem tocar; o sentido oposto funciona |
+| S11 | obstáculo que o sensor não vê | parada por contato em ≤ 3 s [a calibrar] |

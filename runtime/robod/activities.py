@@ -309,7 +309,7 @@ class Activities:
             err, _, reasons = self.guardian.command(goal.epoch, *base, self.cfg.command_validity_s, posture)
             goal.steps_limited += bool(reasons)
             if err:
-                return self._finish(goal, "PREEMPTED", err)
+                return self._finish(goal, "FAILED" if err == "SAFETY_BLOCKED" else "PREEMPTED", err)
 
     def sent(self):
         """Depois do envio: um bloco termina junto com o seu último passo, sem gastar um ciclo a mais."""

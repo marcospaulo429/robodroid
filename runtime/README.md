@@ -21,8 +21,8 @@ app ──gRPC──> robod [ lease · e-stop · guardião ] ──ROS 2──> 
   energia na mão.
 - O driver da sua base precisa parar sozinho se `cmd_vel` sumir (watchdog). Se o `robod` ou o
   computador travar, é ele que para o robô. Teste: mate o `robod` com o robô suspenso.
-- **Não há parada por obstáculo.** O sensor é entregue ao app; o guardião só para se o sensor
-  parar de mandar dados.
+- **Parada por obstáculo é opcional** (`safety.obstacle_stop` no manifesto) e só vê o que o sensor vê. Sem ela, o
+  guardião só para se o sensor parar de mandar dados.
 - Não há autenticação de app nem TLS. Por padrão o `robod` só aceita conexões da própria
   máquina; `--listen 0.0.0.0:50051` abre para a rede (só em rede confiável).
 - Implementado: `core.safety`, `core.motion.base`, `core.sensing.range` em qualquer adaptador. Com o
