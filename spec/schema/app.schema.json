@@ -37,8 +37,25 @@
       "additionalProperties": false,
       "properties": {
         "kind": { "enum": ["llm", "vla", "other"] },
-        "action_space": { "enum": ["l2_intent", "l1_maneuver", "l0_velocity", "joint"] },
+        "action_space": { "enum": ["l2_intent", "l1_maneuver", "l0_velocity", "joint", "whole_body"] },
         "mcp_tools": { "type": "boolean", "default": false }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "description": "ext.skill: este app é uma skill iniciada pelo runtime a pedido de outro app (ADR-0017).",
+      "required": ["name", "kind", "timeout_s"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "description": { "type": "string" },
+        "kind": { "enum": ["scripted", "vla"] },
+        "timeout_s": { "type": "number", "exclusiveMinimum": 0, "description": "No relógio do robô." },
+        "stall_s": { "type": "number", "exclusiveMinimum": 0, "description": "Tempo de parede sem o app comandar nada." },
+        "termination": { "enum": ["app", "x.sim.oracle"], "default": "app" },
+        "max_attempts": { "type": "integer", "minimum": 1, "description": "Por alvo, por episódio." },
+        "at_target": { "type": "object", "required": ["xy_m", "theta_deg"], "additionalProperties": false, "properties": { "xy_m": { "type": "number" }, "theta_deg": { "type": "number" } } },
+        "targets": { "type": "object", "description": "alvo (lugar de ext.places) -> instrução", "additionalProperties": { "type": "string" } }
       }
     },
     "network": {

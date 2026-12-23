@@ -1,0 +1,25 @@
+// Extensão ext.places 1.0 — lugares nomeados do mapa (docas, mesas), para objetivos legíveis.
+syntax = "proto3";
+
+package robodroid.ext.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/ext/v1;extv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.ext.v1";
+
+service PlacesService {
+  rpc ListPlaces(ListPlacesRequest) returns (ListPlacesResponse);
+}
+
+message Place {
+  string name = 1;
+  robodroid.v1.Pose2D pose = 2;       // em "map"
+}
+
+message ListPlacesRequest {}
+
+message ListPlacesResponse {
+  repeated Place places = 1;
+}

@@ -181,11 +181,17 @@ def effective(robot, cap, inst):
     return inst
 
 
+def finding(capability, param, required, actual):
+    what = f"{capability}.{param}" if param else capability
+    return {"capability": capability, "param": param, "required": str(required), "actual": actual,
+            "message": f"{what}: o app exige {required}, o robô tem {actual}"}
+
+
 def eval_capability(robot, name, cons):
     """Devolve lista de achados (vazia = satisfeita)."""
     caps = robot["capabilities"]
     if name not in caps:
-        return [{"capability": name, "param": "", "actual": "ausente"}]
+        return [finding(name, "", cons.get("version", "presente"), "ausente")]
     raw = caps[name]
     instances = raw if isinstance(raw, list) else [raw]
     instances = [effective(robot, name, i) for i in instances]
@@ -216,8 +222,8 @@ def eval_capability(robot, name, cons):
     if satisfies(float(good), count_pairs):
         return []
     if not per_param:  # todas as instâncias passam, mas faltam instâncias
-        return [{"capability": name, "param": "count", "actual": good}]
-    return [{"capability": name, "param": p, "actual": a} for p, a in per_param.items()]
+        return [finding(name, "count", cons["count"], good)]
+    return [finding(name, p, cons[p], a) for p, a in per_param.items()]
 
 
 def check(app, robot, profiles):
@@ -232,8 +238,7 @@ def check(app, robot, profiles):
     if "profile" in app:
         prof = profiles.get(app["profile"])
         if prof is None:
-            findings.append({"capability": f"profile:{app['profile']}", "param": "",
-                             "actual": "desconhecido"})
+            findings.append(finding(f"profile:{app['profile']}", "", "conhecido", "desconhecido"))
         else:
             for n, c in prof["requires"].items():
                 required.setdefault(n, []).append(as_constraints(c))
@@ -257,7 +262,7 @@ def check(app, robot, profiles):
     for res in app.get("leases") or []:
         need = LEASE_NEEDS.get(res)
         if need and need not in robot["capabilities"]:
-            findings.append({"capability": need, "param": "", "actual": f"lease '{res}'"})
+            findings.append(finding(need, "", f"lease '{res}'", "ausente"))
 
     if (app.get("network") or {}).get("internet") == "required":
         warnings.append("internet_required")

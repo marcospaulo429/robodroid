@@ -1,0 +1,69 @@
+// Extensão ext.action.whole_body 1.0 — blocos de ação de corpo inteiro (ADR-0016). Passam pelo guardião.
+syntax = "proto3";
+
+package robodroid.ext.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/ext/v1;extv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.ext.v1";
+
+service WholeBodyActionService {
+  rpc GetActionSpec(GetActionSpecRequest) returns (GetActionSpecResponse);
+  // Exige lease de "robot". MUST: executado um passo por ciclo de controle; bloco esgotado sem
+  // sucessor = base parada e postura mantida (nunca juntas em zero).
+  rpc SendActionChunk(SendActionChunkRequest) returns (SendActionChunkResponse);
+  rpc WatchChunk(WatchChunkRequest) returns (stream WatchChunkResponse);
+}
+
+message JointGroupSpec {
+  string group = 1;
+  repeated string joints = 2;
+  repeated double lower_rad = 3;      // vazio = sem limite declarado
+  repeated double upper_rad = 4;
+  double max_rate_radps = 5;          // 0 = o controlador do robô já limita
+}
+
+message GetActionSpecRequest {}
+
+message GetActionSpecResponse {
+  string embodiment = 1;
+  double rate_hz = 2;
+  repeated JointGroupSpec groups = 3;
+  double min_base_height_m = 4;
+  double max_base_height_m = 5;
+}
+
+message JointGroupTarget {
+  string group = 1;
+  repeated double position_rad = 2;
+}
+
+message ActionStep {
+  robodroid.v1.Twist2D base = 1;
+  double base_height_m = 2;           // 0 = manter
+  repeated JointGroupTarget joints = 3;   // grupo ausente = manter
+}
+
+message SendActionChunkRequest {
+  robodroid.v1.LeaseUse lease = 1;
+  double step_dt_s = 2;               // MUST: 1 / rate_hz
+  repeated ActionStep steps = 3;
+}
+
+message SendActionChunkResponse {
+  robodroid.v1.Error error = 1;
+  robodroid.v1.GoalId chunk_id = 2;
+}
+
+message WatchChunkRequest {
+  robodroid.v1.GoalId chunk_id = 1;
+}
+
+message WatchChunkResponse {
+  robodroid.v1.GoalState state = 1;
+  uint32 steps_done = 2;
+  uint32 steps_limited = 3;           // passos que o guardião alterou
+  robodroid.v1.Error error = 4;
+}

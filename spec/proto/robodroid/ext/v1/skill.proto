@@ -1,0 +1,85 @@
+// Extensão ext.skill 1.0 — skills como apps iniciados pelo runtime (ADR-0017).
+syntax = "proto3";
+
+package robodroid.ext.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/ext/v1;extv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.ext.v1";
+
+service SkillService {
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+  // Empresta o lease de quem chama ao app da skill até ela terminar (sub-lease).
+  rpc StartSkill(StartSkillRequest) returns (StartSkillResponse);
+  rpc WatchSkill(WatchSkillRequest) returns (stream WatchSkillResponse);
+  rpc CancelSkill(CancelSkillRequest) returns (CancelSkillResponse);
+  // Usado pelo app da skill, com o sub-lease, para dizer como terminou.
+  rpc ReportSkill(ReportSkillRequest) returns (ReportSkillResponse);
+}
+
+enum SkillKind {
+  SKILL_KIND_UNSPECIFIED = 0;
+  SKILL_KIND_SCRIPTED = 1;
+  SKILL_KIND_VLA = 2;
+}
+
+message SkillInfo {
+  string name = 1;
+  string description = 2;
+  SkillKind kind = 3;
+  repeated string targets = 4;        // vazio = não leva alvo
+  double timeout_s = 5;
+  bool uses_oracle = 6;               // fim decidido pelo juiz do simulador (x.sim.oracle)
+}
+
+message ListSkillsRequest {}
+
+message ListSkillsResponse {
+  repeated SkillInfo skills = 1;
+}
+
+message StartSkillRequest {
+  robodroid.v1.LeaseUse lease = 1;
+  string name = 2;
+  string target = 3;
+}
+
+message StartSkillResponse {
+  robodroid.v1.Error error = 1;
+  robodroid.v1.GoalId goal_id = 2;
+}
+
+message WatchSkillRequest {
+  robodroid.v1.GoalId goal_id = 1;
+}
+
+message WatchSkillResponse {
+  robodroid.v1.GoalId goal_id = 1;
+  robodroid.v1.GoalState state = 2;
+  robodroid.v1.Error error = 3;
+  string message = 4;
+  uint32 steps_done = 5;
+  uint32 steps_limited = 6;
+}
+
+message CancelSkillRequest {
+  robodroid.v1.LeaseUse lease = 1;    // o lease emprestado (dono original)
+  robodroid.v1.GoalId goal_id = 2;
+}
+
+message CancelSkillResponse {
+  robodroid.v1.Error error = 1;
+}
+
+message ReportSkillRequest {
+  robodroid.v1.LeaseUse lease = 1;
+  robodroid.v1.GoalId goal_id = 2;
+  bool success = 3;
+  string message = 4;
+}
+
+message ReportSkillResponse {
+  robodroid.v1.Error error = 1;
+}

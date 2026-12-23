@@ -1,0 +1,29 @@
+// Extensão ext.state.joints 1.0 — posição medida e comandada das juntas, por grupo.
+syntax = "proto3";
+
+package robodroid.ext.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/ext/v1;extv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.ext.v1";
+
+service JointStateService {
+  rpc GetJointState(GetJointStateRequest) returns (GetJointStateResponse);
+}
+
+message JointGroupState {
+  string group = 1;                   // ex.: left_arm; ordem das juntas em GetActionSpec
+  repeated double position_rad = 2;
+  repeated double commanded_rad = 3;  // vazio se o grupo não é comandável
+}
+
+message GetJointStateRequest {}
+
+message GetJointStateResponse {
+  robodroid.v1.Error error = 1;
+  robodroid.v1.Header header = 2;
+  repeated JointGroupState groups = 3;
+  double commanded_base_height_m = 4;
+}

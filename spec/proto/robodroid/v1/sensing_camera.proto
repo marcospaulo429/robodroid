@@ -1,0 +1,47 @@
+// Capacidade core.sensing.camera 1.0 — imagem de câmera, com resolução e HFOV declarados no manifesto.
+syntax = "proto3";
+
+package robodroid.v1;
+
+import "robodroid/v1/common.proto";
+
+option go_package = "robodroid.org/spec/gen/go/robodroid/v1;robodroidv1";
+option java_multiple_files = true;
+option java_package = "org.robodroid.v1";
+
+service CameraService {
+  rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
+  // Quadro mais recente. MUST: sem reamostrar nem comprimir além do declarado em `encoding`.
+  rpc GetImage(GetImageRequest) returns (GetImageResponse);
+}
+
+enum ImageEncoding {
+  IMAGE_ENCODING_UNSPECIFIED = 0;
+  IMAGE_ENCODING_RGB8 = 1;            // altura x largura x 3, linha a linha
+}
+
+message CameraInfo {
+  string name = 1;
+  uint32 width_px = 2;
+  uint32 height_px = 3;
+  double hfov_deg = 4;
+}
+
+message ListCamerasRequest {}
+
+message ListCamerasResponse {
+  repeated CameraInfo cameras = 1;
+}
+
+message GetImageRequest {
+  string name = 1;                    // vazio = primeira câmera
+}
+
+message GetImageResponse {
+  Error error = 1;
+  Header header = 2;
+  uint32 width_px = 3;
+  uint32 height_px = 4;
+  ImageEncoding encoding = 5;
+  bytes data = 6;
+}

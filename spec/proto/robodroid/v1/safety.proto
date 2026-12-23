@@ -49,6 +49,7 @@ enum LeaseStatus {
   LEASE_STATUS_STALE = 7;                       // heartbeat perdido; robô em parada Cat. 2
   LEASE_STATUS_WRONG_EPOCH = 8;
   LEASE_STATUS_ESTOPPED = 9;
+  LEASE_STATUS_LENT = 10;                       // emprestado a uma skill (sub-lease)
 }
 
 message AcquireLeaseRequest {
