@@ -1,0 +1,38 @@
+# G1 com mãos Dex3 no mundo unificado do G1-Factory (Isaac Lab Arena, simulado). A ponte é g1factory_sim/world/server_robodroid.py do akc-harness.
+schema: robodroid.org/robot/v1
+identity: { manufacturer: Unitree, model: G1 Dex3 (G1-Factory Arena), class: research }
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: legged
+    holonomic: true
+    can_rotate_in_place: true
+    min_turn_radius_m: 0
+    max_vx_mps: 1.0
+    max_reverse_vx_mps: 1.0
+    max_vy_mps: 1.0
+    max_wz_radps: 1.0
+    # O controlador de marcha aceita degraus de velocidade e hoje os recebe sem rampa (parado -> 0,4 m/s num
+    # ciclo). Um valor "físico" aqui mudaria a ação do VLA. Ver docs/adr/0016.
+    max_linear_accel_mps2: 100
+    max_angular_accel_radps2: 100
+    l1_tolerance_xy_m: 0.10
+    l1_tolerance_theta_rad: 0.09
+  core.localization: { version: "1.0", method: map_based, three_d: false }
+  core.navigation: { version: "1.0", dynamic_obstacles: false, max_speed_mps: 0.4 }
+  core.sensing.camera:
+    - { name: head, version: "1.0", width_px: 640, height_px: 480, hfov_deg: 132.5 }
+  ext.places: { version: "1.0" }
+  ext.state.joints: { version: "1.0" }
+  ext.action.whole_body: { version: "1.0", embodiment: g1_dex3, rate_hz: 50 }
+  ext.skill: { version: "1.0" }
+safety:
+  hardware_estop: { present: false, kind: none }
+  default_stop_category: 2          # cortar energia derrubaria o humanoide
+  lease_timeout_s: 1.5
+  command_validity_s: 0.5
+  limits: { max_speed_mps: 1.0, max_angular_radps: 1.0 }
+binding:
+  adapter: custom
+  options: { kind: sim, address: "127.0.0.1:7200" }
+lifecycle: { offline_capable: true, end_of_life: "Simulado: o código e o cenário ficam no repositório." }
