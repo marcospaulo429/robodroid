@@ -1,0 +1,53 @@
+# Preencha para o SEU robô. Os valores abaixo são propositalmente lentos, para o primeiro teste.
+# Confira cada linha marcada com TROQUE.
+schema: robodroid.org/robot/v1
+identity:
+  manufacturer: TROQUE
+  model: TROQUE
+  class: educational
+capabilities:
+  core.motion.base:
+    version: "1.0"
+    locomotion: differential        # differential | ackermann | mecanum | omni | legged | tracked
+    holonomic: false                # true só se anda de lado
+    can_rotate_in_place: true       # Ackermann (tipo carro): false
+    min_turn_radius_m: 0            # se não gira no lugar, o raio mínimo real
+    max_vx_mps: 0.15                # TROQUE
+    max_reverse_vx_mps: 0.15        # 0 = não dá ré
+    max_wz_radps: 0.8               # TROQUE
+    max_linear_accel_mps2: 0.3
+    max_angular_accel_radps2: 1.5
+    l1_tolerance_xy_m: 0.05
+    l1_tolerance_theta_rad: 0.08
+  core.sensing.range:               # sem sensor de distância? apague este bloco e o sensor_staleness_s
+    - name: lidar
+      version: "1.0"
+      kind: lidar_2d                # lidar_2d (LaserScan) | sonar | tof | infrared (Range)
+      fov_deg: 360                  # TROQUE
+      min_range_m: 0.12
+      max_range_m: 8.0
+      beams: 360
+      rate_hz: 10                   # confira com: ros2 topic hz /scan
+      frame: laser
+safety:
+  # present: false -> o robô só anda com "./robodroid estop" aberto num terminal.
+  # present: true só se existe um botão físico que corta os motores.
+  hardware_estop: { present: false, kind: none }
+  default_stop_category: 2
+  lease_timeout_s: 0.5
+  command_validity_s: 0.5
+  sensor_staleness_s: { core.sensing.range: 0.5 }   # maior que 2 períodos do sensor
+  limits: { max_speed_mps: 0.15, max_angular_radps: 0.8 }   # teto de segurança do seu robô
+binding:
+  adapter: ros2
+  topology: T1
+  ros2:
+    distro: humble                  # TROQUE
+    mapping:
+      cmd_vel: /cmd_vel             # TROQUE se for outro (ros2 topic list -t)
+      cmd_vel_type: Twist           # Twist ou TwistStamped (o tipo que a base assina)
+      odom: /odom
+      scan: /scan
+      # hardware_estop: /estop      # std_msgs/Bool, true = apertado
+lifecycle:
+  offline_capable: true

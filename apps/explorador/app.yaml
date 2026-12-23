@@ -1,0 +1,7 @@
+schema: robodroid.org/app/v1
+id: org.exemplo.explorador
+name: Explorador
+version: 1.0.0
+profile: edu-basic@1
+leases: [base]
+entrypoint: { runtime: python, command: main.py }
