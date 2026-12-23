@@ -48,7 +48,7 @@ class FakeSim:
         return {"height": 480, "width": 640}, bytes([shade]) * (480 * 640 * 3)
 
     def judge(self, **_):
-        return {"done": {self.button: self.pressed}, "pose": self.pose, "t": self.t, "fell": False}
+        return {"done": {self.button: self.pressed}, "pose": self.pose, "t": self.t, "steps": self.bridge.steps, "fell": False}
 
     def reset(self, **_):
         return {}
