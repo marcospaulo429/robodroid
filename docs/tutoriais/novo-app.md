@@ -6,7 +6,7 @@ Um app é um programa que pede coisas ao robô (andar, girar, ler o sensor) sem 
 ## 1. Preparar
 
 ```bash
-git clone -b fase-6-base https://github.com/marcospaulo429/robodroid.git
+git clone https://github.com/marcospaulo429/robodroid.git
 cd robodroid
 ./setup.sh
 ```

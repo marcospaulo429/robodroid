@@ -12,7 +12,7 @@ internet só na instalação.
 ## 1. Instalar (no computador do robô)
 
 ```bash
-git clone -b fase-6-base https://github.com/marcospaulo429/robodroid.git
+git clone https://github.com/marcospaulo429/robodroid.git
 cd robodroid
 source /opt/ros/humble/setup.bash        # troque pela sua distro
 ./setup.sh
