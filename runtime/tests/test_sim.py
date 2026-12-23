@@ -117,6 +117,13 @@ class Lockstep(Sim):
                 base_only.send_chunk([((0, 0, 0), None, {})], 0.02)
             self.assertEqual(e.exception.code, "LEASE_NOT_OWNER")
 
+    def test_handlers_run_on_the_sim_thread(self):
+        seen = []
+        with self.boot() as robot:
+            self.sim.bridge.handlers["image"] = lambda name: seen.append(threading.current_thread()) or self.sim.image(name)
+            self.assertEqual(robot.image()[:2], (480, 640))
+        self.assertEqual(seen, [self.sim.thread])
+
     def test_sim_dies(self):
         with self.boot() as robot:
             self.sim.close()

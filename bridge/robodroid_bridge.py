@@ -13,11 +13,15 @@ Modos:
 Protocolo: uma linha JSON por pedido e por resposta; `nbytes` avisa que há bytes crus em seguida.
   hello, step, plan, image            usados pelo robod
   reset, judge, close                 usados pelo avaliador, em outra conexão; o robod não os chama
+Os `handlers` rodam na thread do simulador, dentro de tick() (o Isaac não aceita leitura de câmera em outra
+thread). Os de `inline` são funções puras e rodam na thread do pedido.
 `state` precisa de "t" (s) e "pose" [x, y, yaw]; opcionais: vel, joints, scans, oracle, localized.
 """
+import collections
 import json
 import socketserver
 import threading
+import time
 
 ZERO = {"base": [0.0, 0.0, 0.0], "posture": None}
 
@@ -31,11 +35,13 @@ class Closed(Exception):
 
 
 class Bridge:
-    def __init__(self, hello, port=7200, host="127.0.0.1", mode="lockstep", handlers=None, idle_timeout_s=1800.0):
+    def __init__(self, hello, port=7200, host="127.0.0.1", mode="lockstep", handlers=None, idle_timeout_s=1800.0,
+                 inline=("plan",)):
         if mode not in ("lockstep", "realtime"):
             raise ValueError(mode)
         self.info, self.mode, self.handlers = dict(hello), mode, dict(handlers or {})
-        self.idle_timeout_s = idle_timeout_s
+        self.idle_timeout_s, self.inline = idle_timeout_s, set(inline)
+        self.jobs = collections.deque()
         self.cv = threading.Condition()
         self.state, self.seq, self.command, self.closed = None, 0, None, False
         self.last = dict(ZERO)
@@ -89,16 +95,42 @@ class Bridge:
             self.state = state
             self.seq += 1
             self.cv.notify_all()
-            if self.mode == "lockstep":
-                if not self.cv.wait_for(lambda: self.command is not None or self.closed, self.idle_timeout_s):
+            deadline = time.monotonic() + self.idle_timeout_s
+            self._run_jobs()
+            while self.mode == "lockstep" and self.command is None and not self.closed:
+                if not self.cv.wait(max(0.0, deadline - time.monotonic())) and time.monotonic() >= deadline:
                     self.closed = True
                     self.cv.notify_all()
+                self._run_jobs()
             if self.closed:
                 return None
             if self.command is not None:
                 self.last, self.command = self.command, None
                 self.steps += 1
             return self.last
+
+    def _run_jobs(self):
+        """Com self.cv: executa os pedidos pendentes aqui, na thread do simulador."""
+        while self.jobs and not self.closed:
+            job = self.jobs.popleft()
+            try:
+                job["out"] = job["fn"]()
+            except Exception as e:
+                job["error"] = e
+            job["done"] = True
+            self.cv.notify_all()
+
+    def _on_sim_thread(self, fn):
+        job = {"fn": fn, "done": False}
+        with self.cv:
+            self.jobs.append(job)
+            self.cv.notify_all()
+            self.cv.wait_for(lambda: job["done"] or self.closed)
+            if not job["done"]:
+                raise Closed("o simulador encerrou o episódio")
+        if "error" in job:
+            raise job["error"]
+        return job["out"]
 
     def close(self):
         with self.cv:
@@ -128,7 +160,10 @@ class Bridge:
             return {}, b""
         if op not in self.handlers:
             raise ValueError(f"operação desconhecida: {op}")
-        out = self.handlers[op](**{k: v for k, v in req.items() if k != "op"})
+        def run():
+            return self.handlers[op](**{k: v for k, v in req.items() if k != "op"})
+
+        out = run() if op in self.inline else self._on_sim_thread(run)
         return out if isinstance(out, tuple) else (out, b"")
 
     def _step(self, command):
