@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# ./robodroid run <robot.yaml> [opções] | estop | app <arquivo.py> | example <nome> | check <app.yaml> <robot.yaml> | test
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+PY="$ROOT/.venv/bin/python"
+[ -x "$PY" ] || { echo "rode ./setup.sh primeiro"; exit 1; }
+export PYTHONPATH="$ROOT/runtime:$ROOT/runtime/gen:$ROOT/sdk/python:$ROOT/spec/tools${PYTHONPATH:+:$PYTHONPATH}"
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  run)   exec "$PY" -m robod "$@" ;;
+  estop) exec "$PY" -m robod.estop_cli "$@" ;;
+  example) name=${1:?nome do exemplo}; shift; exec "$PY" "$ROOT/sdk/python/examples/$name.py" "$@" ;;
+  app)   f=${1:?caminho do app.py}; shift; exec "$PY" "$f" "$@" ;;
+  check) exec "$PY" "$ROOT/spec/tools/robo_check.py" "$@" ;;
+  test)  exec "$PY" -m unittest discover -s "$ROOT/runtime/tests" -v ;;
+  *)     sed -n 2p "$0" ;;
+esac
