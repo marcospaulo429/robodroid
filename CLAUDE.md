@@ -8,8 +8,9 @@ Documento de origem: `Android para Robos - Arquitetura e Requisitos v2.pdf` (v2,
 
 ## Fase atual do projeto
 
-Especificação v0.1 escrita (fase 4) e validação de demanda preparada (fase 5).
-**Ainda não há implementação**: a fase 6 (protótipo + conformidade) depende das entrevistas da fase 5.
+Especificação v0.1 escrita (fase 4), validação de demanda preparada (fase 5) e **base de
+implementação pronta** (fase 6, ADR-0014), ainda **sem teste em robô real**. As entrevistas
+seguem pendentes e a decisão delas será o ADR-0015.
 
 - Fase 0 — enquadramento: perguntas de pesquisa, escopo, critérios → `docs/fase0-enquadramento.md`
 - Fase 1 — mapeamento da literatura e do estado da arte → `docs/pesquisa/`
@@ -20,6 +21,9 @@ Especificação v0.1 escrita (fase 4) e validação de demanda preparada (fase 5
   casos e verificador de bancada `spec/tools/robo_check.py`); relatório em `docs/fase4-especificacao.md`.
   Rodar os casos: `cd spec && python3 -I tools/robo_check.py --cases` (meta: 0 falhas, FP = 0).
 - Fase 5 — validação de demanda (entrevistas feitas pelo Marcos) → `docs/fase5-validacao-demanda/`
+- Fase 6 — runtime `robod` (`runtime/`), SDK Python (`sdk/python/`), manifesto do robô
+  (`robots/`). `./setup.sh` e depois `./robodroid test`; com ROS 2 carregado (`source`) os
+  testes do adaptador também rodam. Como ligar no robô: `runtime/README.md`.
 
 ## Como trabalhar neste repositório
 

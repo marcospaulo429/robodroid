@@ -14,7 +14,7 @@ qualquer coisa (Fase 6).
 | Amostra, recrutamento e critério de decisão | feito (critério fixado antes das entrevistas) | [03-plano-e-criterios.md](03-plano-e-criterios.md) |
 | Protótipo de papel (`app.yaml` + `robo check`) | feito | [04-prototipo-de-papel.md](04-prototipo-de-papel.md) |
 | **Entrevistas** | **pendente: depende do Marcos** | fichas em `data/entrevistas/` (fora do git) |
-| Resultados + decisão (ADR-0014) | pendente | `05-resultados.md` |
+| Resultados + decisão (ADR-0015) | pendente | `05-resultados.md` |
 
 ## O que a pesquisa de mesa já indica (antes das entrevistas)
 Detalhes e fontes em [01-sinais-de-demanda.md](01-sinais-de-demanda.md). A evidência é quase
@@ -38,7 +38,7 @@ As entrevistas não podem ser feitas pelo assistente. Passos:
 1. Fazer 2 entrevistas-piloto e ajustar o roteiro.
 2. Recrutar segundo o [plano](03-plano-e-criterios.md) (mínimo 5 G1, 4 G2, 3 G3).
 3. Preencher uma ficha por entrevista no mesmo dia.
-4. Com as fichas prontas, o assistente consolida `05-resultados.md` e redige o ADR-0014,
+4. Com as fichas prontas, o assistente consolida `05-resultados.md` e redige o ADR-0015,
    aplicando o critério já fixado.
 
 ## Por que o critério foi fixado antes

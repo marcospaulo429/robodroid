@@ -68,11 +68,11 @@ Sinais de alerta independentes da nota:
   vai para `docs/`.
 - Ao final, preencher `05-resultados.md`: a tabela grupo × nota, os temas com contagem, as
   citações anônimas e a decisão aplicada.
-- A decisão vira **ADR-0014**, com o status do ADR-0012 atualizado.
+- A decisão vira **ADR-0015**, com o status do ADR-0012 atualizado.
 
 ## 6. Cronograma sugerido
 | Semana | Atividade |
 |---|---|
 | 1 | Recrutar (enviar ~3× a meta: cerca de 25 G1, 18 G2, 12 G3) e fazer 2 entrevistas-piloto para ajustar o roteiro |
 | 2–4 | Entrevistas, com as fichas preenchidas no mesmo dia |
-| 5 | Análise, `05-resultados.md` e ADR-0014 |
+| 5 | Análise, `05-resultados.md` e ADR-0015 |
