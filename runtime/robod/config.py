@@ -7,7 +7,9 @@ import yaml
 import robo_check
 
 # Só anunciamos o que o robod executa de verdade. Anunciar mais daria falso "compatível".
-IMPLEMENTED = ("core.safety", "core.motion.base", "core.sensing.range")
+# Além disso, `restrict` tira o que o adaptador do robô não cumpre.
+IMPLEMENTED = ("core.safety", "core.motion.base", "core.sensing.range", "core.localization", "core.navigation",
+               "core.sensing.camera", "ext.places", "ext.state.joints", "ext.action.whole_body", "ext.skill")
 
 
 @dataclasses.dataclass
@@ -37,6 +39,19 @@ class Config:
     sensor_staleness_s: dict
     range_sensors: list
     skipped: list            # capacidades declaradas e não implementadas
+    nav_speed: float = 0.0
+
+    def restrict(self, supports):
+        """Mantém só o que o adaptador cumpre. ext.skill depende das skills carregadas, não do adaptador."""
+        caps = self.robot["capabilities"]
+        lost = [k for k in caps if k not in supports and k != "ext.skill"]
+        self.robot = dict(self.robot, capabilities={k: v for k, v in caps.items() if k not in lost})
+        self.skipped = sorted(set(self.skipped) | set(lost))
+        robo_check.validate_robot(self.robot)
+
+    def drop(self, capability):
+        self.robot = dict(self.robot, capabilities={k: v for k, v in self.robot["capabilities"].items()
+                                                    if k != capability})
 
 
 def load(path):
@@ -82,4 +97,5 @@ def from_dict(robot):
         sensor_staleness_s=dict(safety.get("sensor_staleness_s") or {}),
         range_sensors=list(caps.get("core.sensing.range") or []),
         skipped=sorted(k for k in caps if k not in IMPLEMENTED),
+        nav_speed=min(float((caps.get("core.navigation") or {}).get("max_speed_mps", 0)), env.max_vx),
     )

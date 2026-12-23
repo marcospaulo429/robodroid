@@ -1,0 +1,13 @@
+schema: robodroid.org/app/v1
+id: test.wrong_robot
+version: 0.0.1
+requires:
+  ext.action.whole_body: { version: ">=1.0", embodiment: "== outro" }
+leases: [robot]
+entrypoint: { runtime: python, command: main.py }
+skill:
+  name: wrong_robot
+  kind: vla
+  timeout_s: 4
+  stall_s: 2
+

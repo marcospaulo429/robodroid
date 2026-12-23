@@ -1,0 +1,16 @@
+schema: robodroid.org/app/v1
+id: test.press
+version: 0.0.1
+requires:
+  ext.action.whole_body: { version: ">=1.0", embodiment: "== g1_dex3" }
+leases: [robot]
+entrypoint: { runtime: python, command: main.py }
+skill:
+  name: press
+  kind: vla
+  timeout_s: 4
+  stall_s: 2
+  termination: x.sim.oracle
+  max_attempts: 2
+  at_target: { xy_m: 0.35, theta_deg: 25 }
+  targets: { button: "Press the button", nowhere: "x" }

@@ -175,11 +175,13 @@ class Check(Base):
         stub = rtg.RuntimeServiceStub(grpc.insecure_channel(self.addr))
         info = stub.GetRobotInfo(rt.GetRobotInfoRequest())
         names = {d.id.name for d in info.capabilities}
-        self.assertNotIn("core.navigation", names)
-        self.assertNotIn("amr-nav@1", info.profiles)
-        app = (SPEC / "examples/apps/patrol.app.yaml").read_text()
+        self.assertNotIn("ext.audio.speech", names)
+        app = "\n".join(["schema: robodroid.org/app/v1", "id: a.b", "version: 0.0.1", "entrypoint: {}",
+                         "requires: {ext.audio.speech: '>=1.0'}"])
         r = stub.CheckCompatibility(rt.CheckCompatibilityRequest(app_manifest=app))
         self.assertEqual(r.verdict, rt.CHECK_VERDICT_INCOMPATIBLE)
+        self.assertEqual(r.findings[0].required, ">=1.0")
+        self.assertIn("ext.audio.speech", r.findings[0].message)
 
 
 if __name__ == "__main__":

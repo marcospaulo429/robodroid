@@ -17,6 +17,7 @@ class Lease:
     sequence: int = 0
     last_retain_wall: float = 0.0
     stale: bool = False
+    parent: "Lease | None" = None       # sub-lease: quem emprestou
 
 
 def _overlap(a, b):
@@ -37,8 +38,12 @@ class LeaseManager:
         out = []
         with self.lock:
             for l in self.leases.values():
-                if not l.stale and now - l.last_retain > self.timeout_s:
-                    l.stale = True
+                was, node, dead = l.stale, l, False
+                while node:                  # quem emprestou também precisa estar vivo
+                    node.stale = node.stale or now - node.last_retain > self.timeout_s
+                    dead, node = dead or node.stale, node.parent
+                l.stale = dead
+                if dead and not was:
                     out.append(l)
         return out
 
@@ -69,9 +74,34 @@ class LeaseManager:
         with self.lock:
             return "OK", self._grant(resource, holder)
 
+    def lend(self, use, holder):
+        """Empresta o recurso a uma skill. Quem empresta não comanda até `reclaim`, mas segue dando Retain."""
+        status, l = self.authorize(use)
+        if not l:
+            return status, None
+        with self.lock:
+            self.epoch += 1
+            child = Lease(l.resource, holder, self.epoch, secrets.token_hex(16), self.clock(),
+                          last_retain_wall=time.time(), parent=l)
+            self.leases[l.resource] = child
+            return "OK", child
+
+    def reclaim(self, child):
+        """Devolve o recurso a quem emprestou. Sem efeito se o empréstimo já não vale."""
+        with self.lock:
+            if self.leases.get(child.resource) is child:
+                self.leases[child.resource] = child.parent
+
+    def holds(self, lease):
+        """`lease` é o dono atual e está vivo?"""
+        with self.lock:
+            return self.leases.get(lease.resource) is lease and not lease.stale
+
     def _find(self, use):
         l = self.leases.get(use.resource)
-        if l is None or use.token != l.token:
+        while l is not None and use.token != l.token:
+            l = l.parent
+        if l is None:
             return "REVOKED", None
         if use.epoch != l.epoch:
             return "WRONG_EPOCH", None
@@ -81,6 +111,8 @@ class LeaseManager:
         self.expire()
         with self.lock:
             status, l = self._find(use)
+            if l and l.parent and l.parent.stale:
+                return "STALE"
             if l:
                 l.last_retain, l.last_retain_wall, l.stale = self.clock(), time.time(), False
             return status
@@ -99,6 +131,8 @@ class LeaseManager:
             status, l = self._find(use)
             if not l:
                 return status, None
+            if self.leases[l.resource] is not l:
+                return "LENT", None
             if l.resource not in ("robot", "base"):
                 return "INVALID_RESOURCE", None
             if l.stale:

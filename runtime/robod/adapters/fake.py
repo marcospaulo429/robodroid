@@ -3,10 +3,12 @@ import math
 import threading
 import time
 
-from . import Adapter, Odom, Scan
+from . import BASE, Adapter, Odom, Scan
 
 
 class FakeAdapter(Adapter):
+    supports = BASE + ("core.localization", "core.navigation", "ext.places")
+
     def __init__(self, cfg, clock=time.monotonic):
         self.cfg, self.clock = cfg, clock
         self.lock = threading.Lock()
@@ -42,6 +44,14 @@ class FakeAdapter(Adapter):
                 when = self.sensors_frozen_at or self.clock()
                 return Scan(-fov / 2, fov / n, [2.0] * n, when, s["frame"])
         return None
+
+    def map_pose(self):
+        o = self.odometry()
+        return o.x, o.y, o.theta
+
+    def places(self):
+        options = self.cfg.robot["binding"].get("options") or {}
+        return {k: tuple(v) for k, v in (options.get("places") or {}).items()}
 
     def set_power(self, on):
         self.powered = on

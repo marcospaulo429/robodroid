@@ -6,6 +6,8 @@ import queue
 import threading
 import time
 
+from .adapters import AdapterLost, Posture
+
 log = logging.getLogger("robod.guardian")
 ZERO = (0.0, 0.0, 0.0)
 EPS = 1e-6
@@ -56,14 +58,51 @@ def project(env, vx, vy, wz):
     return vx, vy, wz, list(dict.fromkeys(reasons))
 
 
+def limit_posture(spec, wanted, current, dt):
+    """Corta a postura nos limites declarados. -> (Posture, motivos). Grupo ou altura ausente = manter."""
+    reasons, joints = [], {}
+    for name, q in wanted.joints.items():
+        g = spec["groups"][name]
+        lo, hi, rate = g.get("lower"), g.get("upper"), g.get("max_rate") or 0.0
+        out = list(q)
+        if lo and hi:
+            out = [min(max(v, a), b) for v, a, b in zip(out, lo, hi)]
+            if out != list(q):
+                reasons.append("SAFETY")
+        prev = current.joints.get(name)
+        if rate > 0 and prev:
+            ramped = [_ramp(p, v, rate * dt) for p, v in zip(prev, out)]
+            if ramped != out:
+                reasons.append("SPEED")
+            out = ramped
+        joints[name] = out
+    height = wanted.height
+    if height is not None and spec.get("height"):
+        height = min(max(height, spec["height"][0]), spec["height"][1])
+        if height != wanted.height:
+            reasons.append("SAFETY")
+    return Posture(height, joints), list(dict.fromkeys(reasons))
+
+
 def _ramp(cur, tgt, step):
     return cur + max(-step, min(step, tgt - cur))
 
 
 class Guardian:
-    def __init__(self, cfg, adapter, leases, estop, clock=time.monotonic):
+    """Dois relógios: o do robô (adapter.clock) para comando, sensor e rampa; o de parede para lease e e-stop,
+    que servem para perceber que um cliente morreu mesmo com o simulador parado."""
+
+    def __init__(self, cfg, adapter, leases, estop):
         self.cfg, self.adapter, self.leases, self.estop = cfg, adapter, leases, estop
-        self.clock = clock
+        self.clock = clock = adapter.clock
+        self.activities = None               # ligado por app.py
+        self.after_tick = lambda: None       # skills: juiz do simulador e fim de skill
+        self.spec = adapter.action_spec()
+        self.posture = None                  # alvo de corpo inteiro deste ciclo (None = manter)
+        self.held = Posture()                # último alvo enviado
+        self.waiting = False                 # lockstep: bloco acabou, o próximo está sendo pensado
+        self.event = threading.Condition()
+        self.lost = False
         self.lock = threading.RLock()
         self.target, self.expires, self.epoch = ZERO, 0.0, 0
         self.output = ZERO
@@ -109,6 +148,8 @@ class Guardian:
 
     def blocked(self):
         """None se pode mover; senão o ErrorCode (sem prefixo)."""
+        if self.lost:
+            return "UNAVAILABLE"
         if self.estop.status()[0] or self.adapter.hardware_estop():
             return "ESTOPPED"
         if self.stale_sensors():
@@ -116,7 +157,7 @@ class Guardian:
         return None
 
     # ------------------------------------------------------------ comandos
-    def command(self, lease_epoch, vx, vy, wz, validity_s):
+    def command(self, lease_epoch, vx, vy, wz, validity_s, posture=None):
         """Chamado depois de o lease ser autorizado. -> (erro | None, aplicado, motivos)"""
         err = self.blocked()
         if err:
@@ -124,24 +165,53 @@ class Guardian:
         vx, vy, wz, reasons = project(self.cfg.envelope, vx, vy, wz)
         max_validity = self.cfg.command_validity_s
         validity = min(validity_s, max_validity) if validity_s > 0 else max_validity
+        if posture is not None:
+            posture, more = limit_posture(self.spec, posture, self.held, 1.0 / self.adapter.control_hz)
+            reasons = reasons + more
         with self.lock:
             self.target = (vx, vy, wz)
             self.expires = self.clock() + validity
             self.epoch = lease_epoch
+            self.posture = posture
+            self.waiting = False
+        self.wake()
         return None, (vx, vy, wz), reasons
 
     def stop(self):
+        """Base parada; a postura fica como está (num humanoide, juntas em zero seriam um movimento)."""
         with self.lock:
             self.target, self.expires, self.epoch = ZERO, 0.0, 0
+            self.posture, self.waiting = None, False
+        self.wake()
+
+    def await_next(self):
+        """Fim de bloco: base a zero no próximo ciclo; no lockstep, o próximo ciclo espera o próximo comando."""
+        with self.lock:
+            self.target, self.expires, self.posture = ZERO, 0.0, None
+            self.waiting = self.adapter.lockstep
+
+    def wake(self):
+        with self.event:
+            self.event.notify_all()
+
+    def pending(self):
+        """No lockstep, só há ciclo quando existe algo a executar (inclusive terminar de parar)."""
+        if self.waiting:
+            return False
+        return (self.activities is not None and self.activities.current is not None) or self.target != ZERO \
+            or self.output != ZERO
 
     # ------------------------------------------------------------ laço
     def tick(self):
+        self.watch_leases()
+        if self.activities is not None and not self.estop.status()[0] and not self.adapter.hardware_estop():
+            self.activities.step()
         now = self.clock()
-        dt, self.last_tick = min(now - self.last_tick, 0.1), now
-        for lease in self.leases.expire():
-            self.emit("LEASE_STALE", 2, lease.resource, lease.holder)
-            if lease.epoch == self.epoch:
-                self.stop()
+        if self.adapter.lockstep:
+            dt = 1.0 / self.adapter.control_hz       # cada envio é exatamente um ciclo
+        else:
+            dt = min(now - self.last_tick, 0.1)
+        self.last_tick = now
 
         hw = self.adapter.hardware_estop()
         stopped, category, causes = self.estop.status()
@@ -150,6 +220,8 @@ class Guardian:
         if stopped and not self.was_stopped:
             for cause in causes:
                 self.emit(cause, category, "robot")
+            if self.activities is not None:
+                self.activities.preempt(error="ESTOPPED")
         self.was_stopped = stopped
 
         stale = self.stale_sensors()
@@ -174,30 +246,57 @@ class Guardian:
                 self.output = (_ramp(self.output[0], t[0], e.max_accel * dt),
                                _ramp(self.output[1], t[1], e.max_accel * dt),
                                _ramp(self.output[2], t[2], e.max_alpha * dt))
-            out = self.output
-        self.adapter.send_velocity(*out)
+            out, posture = self.output, self.posture
+            if posture is not None:
+                self.held = Posture(posture.height if posture.height is not None else self.held.height,
+                                    {**self.held.joints, **posture.joints})
+        self.adapter.send(out, posture)
+        if self.activities is not None:
+            self.activities.sent()
         # Cat. 0 corta já; Cat. 1 corta depois de parado.
         cut = stopped and (category == 0 or (category == 1 and out == ZERO))
         if cut != self.power_cut:
             self.power_cut = cut
             self.adapter.set_power(not cut)
+        self.after_tick()
 
-    def start(self, hz=50):
+    def watch_leases(self):
+        for lease in self.leases.expire():
+            self.emit("LEASE_STALE", 2, lease.resource, lease.holder)
+            if lease.epoch == self.epoch or self.waiting:
+                self.stop()
+
+    def start(self, hz=None):
         self._run = True
+        hz = hz or self.adapter.control_hz
 
         def loop():
             while self._run:
                 try:
+                    if self.adapter.lockstep and not self.pending():
+                        self.watch_leases()
+                        self.after_tick()
+                        with self.event:
+                            if not self.pending():
+                                self.event.wait(0.02)
+                        continue
                     self.tick()
+                except AdapterLost as e:
+                    log.error("robô perdido: %s", e)
+                    self.lost = True
+                    self.activities.preempt("FAILED", "UNAVAILABLE")
+                    self.after_tick()
+                    return
                 except Exception:            # falha interna = parar, nunca seguir andando
                     log.exception("guardião")
                     self.stop()
                     self.output = ZERO
                     try:
-                        self.adapter.send_velocity(*ZERO)
+                        self.adapter.send(ZERO)
                     except Exception:
                         log.exception("atuador")
-                time.sleep(1 / hz)
+                if not self.adapter.lockstep:
+                    time.sleep(1 / hz)
 
         self.thread = threading.Thread(target=loop, daemon=True, name="guardian")
         self.thread.start()
@@ -207,4 +306,5 @@ class Guardian:
         if getattr(self, "thread", None):
             self.thread.join(timeout=1)
         self.stop()
-        self.adapter.send_velocity(*ZERO)
+        if not self.lost and not self.adapter.lockstep:
+            self.adapter.send(ZERO)
