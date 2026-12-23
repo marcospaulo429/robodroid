@@ -20,3 +20,6 @@ Uma linha por decisão, em ordem cronológica. Detalhe em `docs/adr/`.
 | 2026-12-19 | [0012](adr/0012-validacao-metricas-e-ciclo-de-vida.md) | Validação por métricas M1–M9 com baseline ROS 2; offline-first; plano de fim de vida; validar demanda. | aceito, a revisar |
 | 2026-12-19 | [0013](adr/0013-refinamentos-da-especificacao-v0-1.md) | Spec v0.1: lease stale rejeitado (≠ Spot), retain a cada timeout/3, Start/Watch/Cancel, tipo do valor vem do parâmetro. | aceito, a revisar |
 | 2026-12-23 | [0014](adr/0014-base-de-implementacao-antes-das-entrevistas.md) | Implementar a base (robod + SDK) antes das entrevistas; só o que é executado é anunciado. Decisão de demanda passa a ser o ADR-0015. | aceito |
+| 2026-12-23 | [0016](adr/0016-corpo-inteiro-pelo-guardiao.md) | Ações de corpo inteiro em blocos, pelo guardião; parada = base a zero e postura mantida. | proposto |
+| 2026-12-23 | [0017](adr/0017-skills-como-apps-com-sub-lease.md) | Skills (VLA ou programadas) são apps iniciados pelo runtime com lease emprestado. | proposto |
+| 2026-12-23 | [0018](adr/0018-ponte-de-simulador-e-dois-relogios.md) | Uma ponte para todos os simuladores; relógio do robô e de parede; juiz só para encerrar skill. | proposto |

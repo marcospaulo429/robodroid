@@ -25,8 +25,21 @@ app ──gRPC──> robod [ lease · e-stop · guardião ] ──ROS 2──> 
   parar de mandar dados.
 - Não há autenticação de app nem TLS. Por padrão o `robod` só aceita conexões da própria
   máquina; `--listen 0.0.0.0:50051` abre para a rede (só em rede confiável).
-- Implementado: `core.safety`, `core.motion.base`, `core.sensing.range`. **Não** implementado:
-  `core.localization`, `core.navigation` e `go_to_local_pose`. O `robod` não anuncia o que não
-  executa.
+- Implementado: `core.safety`, `core.motion.base`, `core.sensing.range` em qualquer adaptador. Com o
+  adaptador de simulador, também `core.localization`, `core.navigation`, `core.sensing.camera`, `ext.places`,
+  `ext.state.joints`, `ext.action.whole_body` e `ext.skill`. **Não** implementado: `go_to_local_pose` e
+  navegação pelo ROS 2 (Nav2). O `robod` não anuncia o que não executa.
 - Outro hardware sem ROS 2: escreva um adaptador em `robod/adapters/` (ver a classe `Adapter`).
 
+## Simuladores
+
+O simulador importa [`bridge/robodroid_bridge.py`](../bridge/robodroid_bridge.py) (um arquivo, só biblioteca
+padrão) e chama `tick(estado)` a cada ciclo. Para experimentar sem simulador:
+
+```
+PYTHONPATH=bridge python3 bridge/fake_sim.py --port 7200
+./robodroid run robots/g1-weg.robot.yaml --adapter sim --skills apps
+```
+
+`lockstep` (padrão) para o tempo simulado enquanto ninguém comanda; `realtime` deixa o mundo andar.
+Um `robod` por episódio. `ROBODROID_BRIDGE=host:porta` troca o endereço da ponte.

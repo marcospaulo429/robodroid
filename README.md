@@ -16,7 +16,8 @@ Humble; **ainda não testada em robô real**.
 |---|---|
 | `runtime/` | `robod`, o programa que roda no robô ([detalhes e limites](runtime/README.md)) |
 | `sdk/python/` | biblioteca para os apps |
-| `apps/` | apps de exemplo |
+| `apps/` | apps de exemplo e skills (VLA e programadas) |
+| `bridge/` | ponte que roda dentro de um simulador, e um simulador de mentira |
 | `robots/` | manifestos de robôs |
 | `spec/` | a especificação: contratos, esquemas, perfis |
 | `docs/` | pesquisa e decisões de arquitetura |

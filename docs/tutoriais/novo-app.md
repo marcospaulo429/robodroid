@@ -111,3 +111,11 @@ autenticação.
 
 Em outra linguagem, gere um cliente gRPC a partir de [`spec/proto`](../../spec/proto). Envie o
 metadado `x-app-id`, peça o lease da base e renove-o a cada terço do prazo.
+
+## App que é uma skill (VLA)
+
+Uma skill é um app que outro app inicia com `robot.run_skill(nome, alvo)`. Acrescente ao `app.yaml` a seção
+`skill` (exemplo: [apps/vla_g1factory](../../apps/vla_g1factory/app.yaml)) e use `SkillRobot` no código: ele já
+recebe o lease emprestado e a instrução. Para um VLA, `run_vla(policy, ...)` faz o laço observar → prever →
+enviar bloco; `policy(imagem, juntas, instrução, primeira)` é a única parte que muda de um modelo para outro.
+Inicie o `robod` com `--skills <pasta>`.
