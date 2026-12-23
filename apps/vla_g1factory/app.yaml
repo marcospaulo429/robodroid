@@ -1,0 +1,30 @@
+# GR00T N1.7 do G1-Factory como app. O servidor da política (ZMQ) roda à parte: GR00T_ADDRESS (127.0.0.1:5555).
+schema: robodroid.org/app/v1
+id: weg.vla.g1factory
+name: Skills do G1-Factory (GR00T N1.7)
+version: 0.1.0
+requires:
+  core.sensing.camera: { version: ">=1.0", width_px: 640, height_px: 480, hfov_deg: ">=130 <=135" }
+  ext.state.joints: ">=1.0"
+  ext.action.whole_body: { version: ">=1.0", embodiment: "== g1_dex3", rate_hz: 50 }
+leases: [robot]
+ai: { kind: vla, action_space: whole_body }
+entrypoint: { runtime: python, command: main.py }
+skill:
+  name: factory_task
+  kind: vla
+  description: Executa a tarefa aprendida da estação em que o robô está.
+  timeout_s: 22                 # 50 passos de postura + 1000 da política, a 50 Hz, com folga
+  termination: x.sim.oracle     # o juiz do simulador decide o fim; não existe no robô real
+  max_attempts: 2
+  at_target: { xy_m: 0.35, theta_deg: 25 }
+  targets:
+    button_console: "Walk to the console and press the red button"
+    shelf_cart: "Push the tall wheeled shelf to the marked area"
+    drill_lift_table: "Walk to the table and pick up the power drill"
+    box_shelf_lift: "Walk to the table and pick up the box"
+    box_table: "Move the box from the table to the shelf"
+    drill_holder: "Pick up the power drill from the holder"
+    drill_obstacle: "Navigate around the shelf and pick up the power drill from the table"
+    drill_table: "Move the power drill from one table to another"
+    box_floor: "Walk to the box and pick it up from the floor"

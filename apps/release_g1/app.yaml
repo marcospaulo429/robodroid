@@ -1,0 +1,14 @@
+schema: robodroid.org/app/v1
+id: weg.skill.release_g1
+name: Soltar
+version: 0.1.0
+requires:
+  ext.state.joints: ">=1.0"
+  ext.action.whole_body: { version: ">=1.0", embodiment: "== g1_dex3", rate_hz: 50 }
+leases: [robot]
+entrypoint: { runtime: python, command: main.py }
+skill:
+  name: release
+  kind: scripted
+  description: Abre as mãos e baixa os braços onde o robô está; larga o que estiver segurando.
+  timeout_s: 5
