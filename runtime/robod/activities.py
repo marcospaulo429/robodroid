@@ -11,6 +11,8 @@ from .adapters import NoPath, Posture, wrap
 
 ODOM_MAX_AGE = 0.5
 STALL_S = 5.0
+SETTLE_S = 0.3
+POS_GAIN, YAW_GAIN = 1.2, 2.0      # os do NavController do IHS
 
 
 class Goal:
@@ -33,7 +35,11 @@ class Failed(Exception):
 
 # ---------------------------------------------------------------- L1
 class Maneuver:
-    """Malha fechada na odometria. tick() -> (vx, vy, wz), ou None quando chegou."""
+    """Malha fechada na odometria. tick() -> (vx, vy, wz), ou None quando chegou.
+
+    Freia antes do alvo e só termina depois de SETTLE_S parada dentro da tolerância: um robô com inércia (um
+    humanoide a 1 m/s desliza uns 35 cm) não pode dizer "cheguei" em movimento.
+    """
 
     def __init__(self, env, kind, value, max_speed, start, clock):
         self.env, self.kind, self.max_speed, self.start, self.clock = env, kind, max_speed, start, clock
@@ -41,6 +47,7 @@ class Maneuver:
         self.tol = env.tol_xy if kind == "advance" else env.tol_theta
         self.turned, self.last_theta = 0.0, start.theta
         self.best, self.best_at = abs(self.total), clock()
+        self.inside_since = self.still = None            # still: (quanto faltava, quando)
 
     def tick(self, goal, o):
         s = self.start
@@ -53,26 +60,36 @@ class Maneuver:
         rem = self.total - done
         goal.progress = min(1.0, max(0.0, 1 - abs(rem) / abs(self.total))) if self.total else 1.0
         goal.remaining = (rem, 0.0, 0.0) if self.kind == "advance" else (0.0, 0.0, rem)
-        if abs(rem) <= self.tol * 0.8:
-            goal.progress = 1.0
-            return None
         now = self.clock()
+        # Entra com 0,8 da tolerância e só sai com ela inteira: sem essa folga, um corpo que balança na borda entra e
+        # sai para sempre. O relógio de travamento não zera aqui, então tudo isto tem fim.
+        if abs(rem) <= self.tol * (0.8 if self.inside_since is None else 1.0):
+            goal.progress = 1.0
+            if self.inside_since is None:
+                self.inside_since = now
+            if self.still is None or abs(rem - self.still[0]) > self.tol * 0.2:     # ainda desliza: conta de novo
+                self.still = (rem, now)
+            settled = now - self.still[1] >= SETTLE_S or now - self.inside_since >= 10 * SETTLE_S  # balanço sem fim
+            return None if settled else (0.0, 0.0, 0.0)
+        self.inside_since = self.still = None
         if abs(rem) < self.best - self.tol * 0.2:
             self.best, self.best_at = abs(rem), now
         elif now - self.best_at > STALL_S:
             raise Failed("TIMEOUT")
-        return self._velocity(rem, wrap(s.theta - o.theta))
+        side = (o.x - s.x) * math.sin(s.theta) - (o.y - s.y) * math.cos(s.theta)    # quanto falta para voltar à reta
+        return self._velocity(rem, wrap(s.theta - o.theta), side)
 
-    def _velocity(self, rem, heading_error):
+    def _velocity(self, rem, heading_error, side):
         env = self.env
         sign = math.copysign(1.0, rem)
         if self.kind == "advance":
             top = env.max_vx if rem > 0 else env.max_reverse_vx
             if self.max_speed > 0:
                 top = min(top, self.max_speed)
-            v = min(top, max(0.02, math.sqrt(env.max_accel * abs(rem))))   # freia a tempo
-            return sign * v, 0.0, max(-0.5, min(0.5, 1.5 * heading_error))
-        w = min(env.max_wz, max(0.1, math.sqrt(env.max_alpha * abs(rem))))
+            v = min(top, max(0.02, min(math.sqrt(env.max_accel * abs(rem)), POS_GAIN * abs(rem))))   # freia a tempo
+            vy = max(-0.3, min(0.3, POS_GAIN * side)) if env.holonomic else 0.0
+            return sign * v, vy, max(-0.5, min(0.5, 1.5 * heading_error))
+        w = min(env.max_wz, max(0.1, min(math.sqrt(env.max_alpha * abs(rem)), YAW_GAIN * abs(rem))))
         if env.can_rotate_in_place:
             return 0.0, 0.0, sign * w
         radius = max(env.min_turn_radius_m, 0.01)       # arco: anda para a frente virando
@@ -81,7 +98,7 @@ class Maneuver:
 
 
 # ---------------------------------------------------------------- L2
-YAW_GAIN, YAW_RATE_MAX, YAW_DEADZONE = 2.0, 1.0, 0.01
+YAW_RATE_MAX, YAW_DEADZONE = 1.0, 0.01
 
 
 def yaw_rate(err):
@@ -231,6 +248,8 @@ class Activities:
         odom = self._odom()
         if not odom:
             return "UNAVAILABLE", None
+        if kind == "advance" and max_speed <= 0:
+            max_speed = self.cfg.nav_speed               # sem pedido explícito, a velocidade de cruzeiro do robô (0 = máx.)
         strategy = "UNSPECIFIED"
         if kind != "advance":
             strategy = "IN_PLACE" if env.can_rotate_in_place else "ARC"

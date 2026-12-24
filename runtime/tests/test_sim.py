@@ -62,6 +62,37 @@ class Lockstep(Sim):
         self.assertGreater(len(logs[0]), 100)
         self.assertEqual(logs[0], logs[1])
 
+    def test_maneuver_ends_stopped_even_with_inertia_B4_B5(self):
+        still = [((0.0, 0.0, 0.0), None, {})] * 60
+        with self.boot(lag=0.35) as robot:
+            robot.advance(1.0)
+            robot.send_chunk(still, 0.02)              # o que ainda deslizar aparece aqui
+            x, y, a = self.sim.pose
+            self.assertAlmostEqual(x, 1.0, delta=0.10)
+            robot.turn(90)
+            robot.send_chunk(still, 0.02)
+            self.assertAlmostEqual(self.sim.pose[2], math.pi / 2, delta=0.09)
+            self.assertLess(math.hypot(self.sim.pose[0] - x, self.sim.pose[1] - y), 0.05)
+
+    def test_swaying_at_the_edge_of_the_tolerance_ends(self):
+        from robod.activities import Failed, Goal, Maneuver
+        from types import SimpleNamespace
+        env, t = config.load(G1).envelope, [0.0]
+        for edge in (0.8, 1.0):                        # onde entra e onde sai
+            start = SimpleNamespace(x=0.0, y=0.0, theta=0.0)
+            man = Maneuver(env, "turn_by", 1.0, 0.0, start, lambda: t[0])
+            goal, ended = Goal("turn_by", 1, man), False
+            for n in range(1000):                      # 20 s
+                t[0] += 0.02
+                theta = 1.0 - env.tol_theta * edge + (0.001 if n // 5 % 2 else -0.001)
+                try:
+                    ended = man.tick(goal, SimpleNamespace(x=0.0, y=0.0, theta=theta)) is None
+                except Failed:
+                    ended = True
+                if ended:
+                    break
+            self.assertTrue(ended, edge)
+
     def test_go_to_place_N1(self):
         with self.boot() as robot:
             robot.go_to("button")

@@ -17,7 +17,8 @@ PLACES = {"start": [0.0, 0.0, 0.0], "button": [2.0, 1.0, math.pi / 2], "table": 
 
 class FakeSim:
     def __init__(self, port=0, mode="lockstep", speed=1.0, wall=None, button="button", segments=None,
-                 turn_center=(0.0, 0.0)):
+                 turn_center=(0.0, 0.0), lag=0.0):
+        self.lag, self.moving = lag, (0.0, 0.0, 0.0)  # lag: constante de tempo (s) da velocidade, a inércia do robô
         self.speed, self.wall = speed, wall          # wall: x a partir do qual o robô não anda
         self.segments = segments                     # paredes [((x, y), (x, y))]: liga o lidar e barra o robô pontual
         self.turn_center = turn_center               # ponto do corpo que fica parado num giro
@@ -86,6 +87,9 @@ class FakeSim:
     def apply(self, command):
         vx, vy, wz = command["base"]
         self.commands.append((tuple(command["base"]), command["posture"]))
+        if self.lag:
+            k = min(1.0, DT / self.lag)
+            vx, vy, wz = self.moving = tuple(m + k * (c - m) for m, c in zip(self.moving, (vx, vy, wz)))
         x, y, a = self.pose
         cx, cy = self.turn_center
         x += cx * (math.cos(a) - math.cos(a + wz * DT)) - cy * (math.sin(a) - math.sin(a + wz * DT))
